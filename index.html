@@ -193,7 +193,10 @@ header h1 {
     font-size: 13px;
     font-weight: 700;
 }
-.reset-btn:active { background: #e6e6e6; }  
+.reset-btn:active { background: #e6e6e6; }
+
+.admin-link-wrap { text-align: center; }
+.admin-link { display: inline-block; padding: 14px 20px; font-size: 12px; color: #8a7a5f; text-decoration: none; }
 
 
 </style>
@@ -205,6 +208,8 @@ header h1 {
 <header><h1>クッキーPOSメインメニュー</h1></header>
 
 <div class="list" id="list"></div>
+
+<div class="admin-link-wrap"><a href="admin.html" class="admin-link">商品の管理</a></div>
 
 <div class="footer">
     <div class="total-row">
@@ -230,8 +235,22 @@ header h1 {
 </div>
 
 <script type="module">
-import data from "./item.json" with { type: "json" };
+let data;
+try {
+  const res = await fetch("./item.json", { cache: "no-store" });
+  if (!res.ok) throw new Error("status " + res.status);
+  data = await res.json();
+  if (!Array.isArray(data)) throw new Error("item.json is not an array");
+} catch (err) {
+  document.getElementById("list").textContent = "商品を読み込めませんでした。ページを読み込み直してください";
+  throw err; // ここでモジュールの評価を打ち切る
+}
 console.log(data);
+
+function escapeHtml(s) {
+  const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  return String(s).replace(/[&<>"']/g, c => map[c]);
+}
 
 const GAS_URL = "https://script.google.com/macros/s/AKfycbzh5KJPpKJdr-AblkWEz7BjDB2EAGeDaB0gLExhR3haYmgfy7mbPTdNJPOQYZ0EfCF7Aw/exec";
 
@@ -276,7 +295,7 @@ function debugAlertError(err) {
 }
 // ▲▲▲ DEBUG ここまで ▲▲▲
 
-const items = data;
+const items = data.filter(item => item && item.hidden !== true);
 const qtys = new Array(items.length).fill(0);
 const listEl = document.getElementById("list");
 const totalEl = document.getElementById("total");
@@ -321,7 +340,7 @@ function render() {
     row.className = "item" + (qty > 0 ? " has-qty" : "");
     row.innerHTML = `
       <div class="info">
-        <div class="name">${item.name}</div>
+        <div class="name">${escapeHtml(item.name)}</div>
         <div class="price">${yen(item.price)}</div>
         <div class="subtotal">${qty > 0 ? yen(sub) : "&nbsp;"}</div>
       </div>

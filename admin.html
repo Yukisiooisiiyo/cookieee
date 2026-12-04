@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>商品の管理</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  touch-action: manipulation;
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+  background-color: #d1dde4;
+  color: #3a2e1f;
+  font-size: 16px;
+  padding-bottom: 160px;
+}
+[hidden] { display: none !important; }
+header {
+  background: #1e2a38; color: #fff; position: sticky; top: 0; z-index: 5;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 4px; min-height: 52px;
+}
+header h1 { font-size: 17px; margin: 0; font-weight: 700; }
+.hlink {
+  display: inline-flex; align-items: center; min-height: 48px; padding: 0 10px;
+  font-size: 12px; color: #b9c4d0; text-decoration: none; background: none; border: none;
+}
+header .spacer { min-width: 70px; }
+main { padding: 10px; }
+button { font-family: inherit; }
+.btn {
+  min-height: 48px; border: none; border-radius: 9px; padding: 0 18px;
+  font-size: 18px; font-weight: 700; background: #e8b04b; color: #fff;
+}
+.btn:active { background: #d69c34; }
+.btn.sub { background: #f0dcb0; color: #7a5a1e; }
+.btn:disabled { background: #f2f2f2; color: #999; }
+.big { width: 100%; min-height: 56px; }
+.msg { font-size: 16px; margin: 12px 0; line-height: 1.6; }
+.msg.err { color: #c04040; }
+.msg.ok { color: #4a8a3a; }
+.note { font-size: 14px; color: #8a7a5f; margin: 6px 0 10px; }
+.small-note { font-size: 12px; color: #8a7a5f; }
+.card-box { background: #fff; border-radius: 9px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+h2 { font-size: 20px; margin: 0 0 12px; }
+label { display: block; font-weight: 700; margin: 12px 0 6px; color: #8a7a5f; }
+input[type=text], input[type=password] {
+  width: 100%; height: 56px; font-size: 20px; padding: 0 12px; border-radius: 8px;
+  border: 1.5px solid #eee0c4; background: #fffdf7; color: #3a2e1f;
+}
+input:focus { outline: none; border-color: #e8b04b; }
+.field-err { color: #c04040; font-size: 16px; margin-top: 6px; min-height: 0; }
+.btn-row { display: flex; gap: 10px; margin-top: 18px; }
+.btn-row .btn { flex: 1; min-height: 56px; }
+
+.row {
+  background: #fff; border-radius: 9px; min-height: 72px; margin-bottom: 8px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+}
+.row.flash { background: #fff8e8; outline: 1.5px solid #f0cd82; }
+.row.off .edit-area { opacity: 0.55; }
+.edit-area {
+  flex: 1; min-width: 0; min-height: 60px; text-align: left; background: none; border: none; padding: 4px;
+  color: inherit;
+}
+.edit-area .n { display: block; font-size: 18px; font-weight: 700; color: #3a2e1f; overflow-wrap: anywhere; }
+.edit-area .p { display: block; font-size: 16px; color: #c67c1e; }
+.edit-area .h { display: block; font-size: 12px; color: #a89877; }
+.mv { display: flex; gap: 6px; }
+.mv button {
+  width: 48px; height: 48px; border: none; border-radius: 9px; background: #f0dcb0; color: #7a5a1e;
+  font-size: 20px; font-weight: 700; padding: 0;
+}
+.mv button:disabled { opacity: 0.35; }
+.tg {
+  min-width: 110px; min-height: 48px; border: none; border-radius: 24px; font-size: 16px; font-weight: 700;
+  background: #4a8a3a; color: #fff;
+}
+.tg[aria-pressed="false"] { background: #f2f2f2; color: #666; }
+.tg:disabled, .edit-area:disabled { opacity: 0.5; }
+#deviceNote { font-size: 14px; color: #8a7a5f; margin-bottom: 8px; }
+.footer {
+  position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1.5px solid #eee0c4;
+  padding: 8px 14px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 12px rgba(0,0,0,0.06);
+}
+#status { font-size: 16px; min-height: 24px; margin-bottom: 6px; }
+#status.err { color: #c04040; }
+#status.ok { color: #4a8a3a; }
+#saveBtn { width: 100%; height: 60px; font-size: 20px; font-weight: 700; }
+#reloadBtn { margin: 4px 0 6px; }
+</style>
+</head>
+<body ontouchstart="">
+
+<header>
+  <a class="hlink" href="index.html">← レジへ</a>
+  <h1>商品の管理</h1>
+  <span class="spacer" style="text-align:right"><button type="button" class="hlink" id="setupLink">初期設定</button></span>
+</header>
+
+<main>
+  <section id="vLoading" hidden><p class="msg">読み込んでいます…</p></section>
+
+  <section id="vSetup" hidden class="card-box">
+    <h2>初期設定（息子が設定します）</h2>
+    <label for="tokenInput">GitHub トークン（cookieee の Contents: 読み書き権限）</label>
+    <input type="password" id="tokenInput" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p class="small-note">この端末の中だけに保存されます</p>
+    <div class="msg" id="setupMsg" aria-live="polite"></div>
+    <div class="btn-row">
+      <button type="button" class="btn sub" id="setupCancel" hidden>やめる</button>
+      <button type="button" class="btn" id="setupSave">保存</button>
+    </div>
+  </section>
+
+  <section id="vList" hidden>
+    <div id="deviceNote" hidden>この端末では設定を記憶できませんでした。このページを開いている間だけ使えます</div>
+    <div id="rows"></div>
+    <button type="button" class="btn big" id="addBtn">＋ 商品を追加</button>
+  </section>
+
+  <section id="vForm" hidden class="card-box">
+    <form id="itemForm" novalidate>
+      <h2 id="formTitle">商品を追加</h2>
+      <label for="nameInput">商品名</label>
+      <input type="text" id="nameInput" enterkeyhint="next">
+      <div class="field-err" id="nameErr"></div>
+      <label for="priceInput">値段（円）</label>
+      <input type="text" id="priceInput" inputmode="numeric" enterkeyhint="done">
+      <div class="field-err" id="priceErr"></div>
+      <div class="btn-row">
+        <button type="button" class="btn sub" id="formCancel">やめる</button>
+        <button type="submit" class="btn" id="formSubmit">追加する</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="vError" hidden>
+    <p class="msg err" id="errText"></p>
+    <button type="button" class="btn big" id="retryBtn">もう一度読み込む</button>
+    <button type="button" class="btn big sub" id="openSetupBtn" style="margin-top:10px" hidden>初期設定をひらく</button>
+  </section>
+</main>
+
+<div class="footer" id="footer" hidden>
+  <div id="status" aria-live="polite"></div>
+  <button type="button" class="btn" id="reloadBtn" hidden>読み込み直す</button>
+  <div class="small-note" id="reloadNote" hidden>読み込み直すと、いまの変更は消えます</div>
+  <button type="button" class="btn" id="saveBtn" disabled>保存する</button>
+</div>
+
+<script type="module">
+import {
+  normalizeItems, moveItem, toggleHidden, validateItemInput, addItem, updateItem, isDirty,
+  base64ToUtf8, isValidTokenFormat, buildGetRequest, buildPutRequest, classifyStatus
+} from "./admin-logic.js";
+
+const TOKEN_KEY = "cookieee.adminToken";
+const state = { originalItems: null, items: null, sha: null, saving: false, token: null, tokenPersisted: true };
+const $ = (id) => document.getElementById(id);
+const views = ["vLoading", "vSetup", "vList", "vForm", "vError"];
+let currentView = "vLoading";
+let prevView = "vList";
+let editingIndex = -1;
+let flashIndex = -1;
+let flashTimer = null;
+let loadErrKind = "other";
+
+function loadToken() {
+  try { return (localStorage.getItem(TOKEN_KEY) || "").trim(); } catch (e) { return ""; }
+}
+function saveToken(t) {
+  try { localStorage.setItem(TOKEN_KEY, t); return true; } catch (e) { return false; }
+}
+
+function show(name) {
+  currentView = name;
+  views.forEach((v) => { $(v).hidden = v !== name; });
+  $("setupLink").hidden = name === "vSetup" || name === "vForm";
+  $("footer").hidden = name !== "vList";
+  if (name === "vList") { render(); updateSaveButton(); }
+}
+
+function setStatus(text, kind) {
+  const s = $("status");
+  s.textContent = text || "";
+  s.className = kind || "";
+  const conflict = kind === "err" && text.startsWith("他の端末");
+  $("reloadBtn").hidden = !conflict;
+  $("reloadNote").hidden = !conflict;
+}
+
+function updateSaveButton() {
+  const btn = $("saveBtn");
+  btn.disabled = state.saving || !state.items || !isDirty(state.originalItems, state.items);
+  btn.textContent = state.saving ? "保存しています…" : "保存する";
+  $("reloadBtn").disabled = state.saving;
+}
+
+function changed(newItems, flash) {
+  state.items = newItems;
+  flashIndex = flash ?? -1;
+  setStatus("");
+  render();
+  updateSaveButton();
+  if (flashIndex >= 0) {
+    const el = $("rows").children[flashIndex];
+    if (el) el.scrollIntoView({ block: "nearest" });
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => {
+      flashIndex = -1;
+      const e2 = $("rows").children[0] && $("rows").querySelector(".flash");
+      if (e2) e2.classList.remove("flash");
+    }, 1000);
+  }
+}
+
+function render() {
+  $("deviceNote").hidden = state.tokenPersisted;
+  const rows = $("rows");
+  rows.textContent = "";
+  if (!state.items) return;
+  const n = state.items.length;
+  state.items.forEach((it, i) => {
+    const hiddenItem = it.hidden === true;
+    const row = document.createElement("div");
+    row.className = "row" + (hiddenItem ? " off" : "") + (i === flashIndex ? " flash" : "");
+
+    const edit = document.createElement("button");
+    edit.type = "button"; edit.className = "edit-area"; edit.disabled = state.saving;
+    const nm = document.createElement("span"); nm.className = "n"; nm.textContent = it.name;
+    const pr = document.createElement("span"); pr.className = "p"; pr.textContent = "¥" + it.price.toLocaleString("ja-JP");
+    const hint = document.createElement("span"); hint.className = "h"; hint.textContent = "タップでなおす";
+    edit.append(nm, pr, hint);
+    edit.addEventListener("click", () => openForm(i));
+
+    const mv = document.createElement("div"); mv.className = "mv";
+    const up = document.createElement("button");
+    up.type = "button"; up.textContent = "↑"; up.setAttribute("aria-label", "上へ");
+    up.disabled = state.saving || i === 0;
+    up.addEventListener("click", () => changed(moveItem(state.items, i, -1), i - 1));
+    const down = document.createElement("button");
+    down.type = "button"; down.textContent = "↓"; down.setAttribute("aria-label", "下へ");
+    down.disabled = state.saving || i === n - 1;
+    down.addEventListener("click", () => changed(moveItem(state.items, i, 1), i + 1));
+    mv.append(up, down);
+
+    const tg = document.createElement("button");
+    tg.type = "button"; tg.className = "tg"; tg.disabled = state.saving;
+    tg.setAttribute("aria-pressed", String(!hiddenItem));
+    tg.textContent = hiddenItem ? "お休み中" : "表示中";
+    tg.addEventListener("click", () => changed(toggleHidden(state.items, i), i));
+
+    row.append(edit, mv, tg);
+    rows.appendChild(row);
+  });
+  $("addBtn").disabled = state.saving;
+}
+
+// ---- 読み込み ----
+async function fetchItems(token) {
+  const { url, options } = buildGetRequest(token);
+  const res = await fetch(url, options);
+  if (!res.ok) { const e = new Error("status " + res.status); e.status = res.status; throw e; }
+  const json = await res.json();
+  return { items: normalizeItems(JSON.parse(base64ToUtf8(json.content))), sha: json.sha };
+}
+
+function applyLoaded(r) {
+  state.originalItems = r.items;
+  state.items = r.items;
+  state.sha = r.sha;
+}
+
+async function loadAll() {
+  show("vLoading");
+  try {
+    applyLoaded(await fetchItems(state.token));
+    setStatus("");
+    show("vList");
+  } catch (e) {
+    loadErrKind = e && e.status ? classifyStatus(e.status) : "other";
+    const auth = loadErrKind === "auth";
+    $("errText").textContent = auth
+      ? "息子さんに初期設定を確かめてもらってください"
+      : "商品を読み込めませんでした。インターネットにつながっているか確かめてください";
+    $("openSetupBtn").hidden = !auth;
+    show("vError");
+  }
+}
+
+$("retryBtn").addEventListener("click", () => { state.token ? loadAll() : openSetup(); });
+$("openSetupBtn").addEventListener("click", () => openSetup());
+
+// ---- 初期設定 ----
+function openSetup() {
+  if (currentView !== "vSetup") prevView = currentView === "vLoading" ? "vError" : currentView;
+  $("tokenInput").value = "";
+  $("setupMsg").textContent = ""; $("setupMsg").className = "msg";
+  $("setupSave").disabled = false;
+  $("setupCancel").hidden = !state.token;
+  show("vSetup");
+}
+$("setupLink").addEventListener("click", openSetup);
+$("setupCancel").addEventListener("click", () => show(prevView));
+
+$("setupSave").addEventListener("click", async () => {
+  const msg = $("setupMsg");
+  const btn = $("setupSave");
+  const token = $("tokenInput").value.trim();
+  msg.className = "msg err";
+  if (!isValidTokenFormat(token)) {
+    msg.textContent = "トークンに使えない文字（日本語・全角文字など）が入っています。コピーし直してください";
+    return;
+  }
+  btn.disabled = true;
+  msg.className = "msg"; msg.textContent = "確認しています…";
+  try {
+    const r = await fetchItems(token);
+    state.tokenPersisted = saveToken(token);
+    state.token = token;
+    if (state.items === null) applyLoaded(r);
+    $("tokenInput").value = "";
+    show("vList");
+  } catch (e) {
+    msg.className = "msg err";
+    if (e && e.status && classifyStatus(e.status) === "auth") {
+      msg.textContent = "このトークンでは読み込めませんでした";
+    } else {
+      msg.textContent = "確認できませんでした。インターネットにつながっているか確かめて、もう一度『保存』を押してください";
+    }
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ---- 追加・編集フォーム ----
+function openForm(index) {
+  editingIndex = index;
+  const editing = index >= 0;
+  $("formTitle").textContent = editing ? "商品をなおす" : "商品を追加";
+  $("formSubmit").textContent = editing ? "なおす" : "追加する";
+  $("nameInput").value = editing ? state.items[index].name : "";
+  $("priceInput").value = editing ? String(state.items[index].price) : "";
+  $("nameErr").textContent = ""; $("priceErr").textContent = "";
+  show("vForm");
+  $("nameInput").focus();
+}
+$("addBtn").addEventListener("click", () => openForm(-1));
+$("formCancel").addEventListener("click", () => show("vList"));
+
+$("itemForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  $("nameErr").textContent = ""; $("priceErr").textContent = "";
+  const r = validateItemInput({ name: $("nameInput").value, price: $("priceInput").value }, state.items, editingIndex);
+  if (!r.ok) {
+    $(r.field === "name" ? "nameErr" : "priceErr").textContent = r.message;
+    $(r.field === "name" ? "nameInput" : "priceInput").focus();
+    return;
+  }
+  let idx;
+  if (editingIndex >= 0) {
+    idx = editingIndex;
+    changed(updateItem(state.items, idx, r.value), idx);
+  } else {
+    idx = state.items.length;
+    changed(addItem(state.items, r.value), idx);
+  }
+  show("vList");
+  const el = $("rows").children[idx];
+  if (el) el.scrollIntoView({ block: "nearest" });
+});
+
+// ---- 保存 ----
+$("saveBtn").addEventListener("click", async () => {
+  if (state.saving || !isDirty(state.originalItems, state.items)) return;
+  state.saving = true;
+  setStatus("");
+  render(); updateSaveButton();
+  try {
+    const { url, options } = buildPutRequest(state.token, state.items, state.sha);
+    const res = await fetch(url, options);
+    if (res.status === 200 || res.status === 201) {
+      const json = await res.json();
+      state.sha = json.content.sha;
+      state.originalItems = state.items;
+      setStatus("保存しました。レジには1分ほどで反映されます", "ok");
+    } else {
+      const kind = classifyStatus(res.status);
+      if (kind === "conflict") setStatus("他の端末で変更されました。読み込み直してください", "err");
+      else if (kind === "auth") setStatus("保存できませんでした。息子さんに『初期設定』を確かめてもらってください", "err");
+      else setStatus("保存できませんでした。インターネットにつながっているか確かめて、もう一度『保存する』を押してください", "err");
+    }
+  } catch (e) {
+    setStatus("保存できませんでした。インターネットにつながっているか確かめて、もう一度『保存する』を押してください", "err");
+  } finally {
+    state.saving = false;
+    render(); updateSaveButton();
+  }
+});
+
+$("reloadBtn").addEventListener("click", async () => {
+  if (state.saving) return;
+  $("reloadBtn").disabled = true;
+  try {
+    applyLoaded(await fetchItems(state.token));
+    setStatus("");
+    render(); updateSaveButton();
+  } catch (e) {
+    setStatus("読み込めませんでした。インターネットにつながっているか確かめて、もう一度おしてください", "err");
+    $("reloadBtn").hidden = false; $("reloadNote").hidden = false;
+  } finally {
+    $("reloadBtn").disabled = false;
+  }
+});
+
+window.addEventListener("beforeunload", (e) => {
+  if (state.items && isDirty(state.originalItems, state.items)) { e.preventDefault(); e.returnValue = ""; }
+});
+
+// ---- 起動 ----
+state.token = loadToken() || null;
+if (!state.token) openSetup();
+else loadAll();
+</script>
+</body>
+</html>
