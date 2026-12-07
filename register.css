@@ -463,7 +463,12 @@ main { min-width: 0; padding-bottom: calc(var(--dock-h, 230px) + 32px); }
 @media (max-width: 599px) {
   .subtotal { display: none; }
   .cash-input { height: 48px; }
-  .change-value { line-height: 48px; }
+  .change-value { line-height: 40px; }
+  /* お預かり・お釣りは「左に名前、右に値」で縦に2行ならべる */
+  .pay { grid-template-columns: minmax(0,1fr); grid-gap: 6px; gap: 6px; }
+  .cash, .chg { display: flex; align-items: center; }
+  .cash .field-label, .chg .field-label { flex: 0 0 auto; margin: 0 12px 0 0; }
+  .cash-input, .change-value { flex: 1 1 0; }
   .tg-a { display: block; }
   .checkout:not(.open) .picked-more { display: none; }
 }
