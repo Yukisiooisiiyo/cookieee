@@ -117,10 +117,12 @@ export function mountGenreTabs(barEl, tabs, onSelect) {
     buttons.forEach((btn, key) => {
       if (key === "all") return;
       const badge = btn.querySelector(".genre-badge");
-      const text = counts[key] > 0 ? counts[key] + "点" : "";
+      // 印は数字だけ（タブの右上に小さく重ねるので、幅を取らない）
+      const text = counts[key] > 0 ? String(counts[key]) : "";
       if (badge.textContent === text) return;
       badge.textContent = text;
       badge.hidden = text === "";
+      badge.setAttribute("aria-label", text ? `${text}点えらんでいます` : "");
       changed = true;
     });
     if (!changed) return;

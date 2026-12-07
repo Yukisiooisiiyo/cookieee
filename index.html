@@ -7,16 +7,19 @@
 
 <title>クッキー屋さん レジ</title>
 
-<link rel="stylesheet" href="register.css?v=3">
+<link rel="stylesheet" href="register.css?v=4">
 <style>
 .admin-link {
     display: flex;
     align-items: center;
     justify-content: center;
-    max-width: 480px;
-    min-height: 52px;
-    margin: 24px auto 0;
+    max-width: 360px;
+    min-height: 44px;
+    margin: 72px auto 0;
     padding: 8px 12px;
+    background: rgba(255,255,255,.35);
+    color: var(--ink-2);
+    font-size: 14px;
     text-align: center;
     text-decoration: none;
 }
@@ -29,9 +32,10 @@
 
 <body class="register" ontouchstart="">
 
-<header class="topbar glass">
-  <span>クッキー屋さん レジ</span>
+<header class="topbar">
+  <div class="brand" aria-hidden="true">COOKIE<br>SHOP POS</div>
   <span id="topCount" aria-hidden="true">0点</span>
+  <h1 class="page-title">クッキー屋さん レジ</h1>
 </header>
 
 <main>
@@ -83,7 +87,7 @@
 </aside>
 
 <script type="module">
-import { genreOf, presentTabs, countsByGenre, isVisible, mountGenreTabs, watchPickedMore } from "./register-shared.js?v=3";
+import { genreOf, presentTabs, countsByGenre, isVisible, mountGenreTabs, watchPickedMore } from "./register-shared.js?v=4";
 let data;
 try {
   const res = await fetch("./item.json", { cache: "no-store" });
