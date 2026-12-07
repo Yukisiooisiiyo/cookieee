@@ -30,7 +30,7 @@
     { "name": "スコーン黒糖", "price": 190, "folder": "scone" },
     { "name": "スコーンチョコチップ", "price": 210, "folder": "scone" },
     { "name": "犬用クッキー", "price": 380, "folder": "dog" },
-    { "name": "犬用ジャーキー", "price": 380, "folder": "dog", "hidden": true },
+    { "name": "犬用ジャーキー", "price": 380, "folder": "dog" },
     { "name": "チョコ付きクッキー", "price": 180, "folder": "baked" },
     { "name": "スノーボール(15個入)", "price": 580, "folder": "baked" },
     { "name": "ジンジャークッキー(10枚)", "price": 480, "folder": "baked" },
