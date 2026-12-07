@@ -6,8 +6,8 @@
 export const GENRE_RULES = [
   { key: "dog",    label: "犬用",               words: ["犬用"] },
   { key: "muffin", label: "マフィン",           words: ["マフィン"] },
-  { key: "scone",  label: "スコーン",           words: ["スコーン"] },
-  { key: "baked",  label: "クッキー・焼き菓子", words: ["クッキー", "サブレ", "ビスケット", "スノーボール", "クリスタルボール", "アイシング", "焼き菓子", "マドレーヌ", "フィナンシェ", "ラスク"] },
+  { key: "scone",  label: "スコーン",           words: ["スコーン", "ビスケット"] },
+  { key: "baked",  label: "クッキー・焼き菓子", words: ["クッキー", "サブレ", "スノーボール", "クリスタルボール", "アイシング", "焼き菓子", "マドレーヌ", "フィナンシェ", "ラスク"] },
 ];
 export const OTHER = { key: "other", label: "その他" };
 export const ALL = { key: "all", label: "すべて" };
