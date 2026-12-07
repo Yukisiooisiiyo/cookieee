@@ -319,7 +319,7 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid 
     <input type="text" id="priceInput" inputmode="numeric" enterkeyhint="done">
     <div class="field-err" id="priceErr"></div>
     <div class="switch-row" id="restRow">
-      <span id="restLabel">お休みにする（レジに出さない）</span>
+      <span id="restLabel">レジに表示する</span>
       <span class="switch"><input type="checkbox" id="restInput" role="switch" aria-labelledby="restLabel"><i></i></span>
     </div>
     <button type="button" id="itemDelete">この商品を消す</button>
@@ -542,7 +542,7 @@ function openItemSheet(index) {
   $("formSubmit").textContent = editing ? "なおす" : "追加する";
   $("nameInput").value = editing ? it.name : "";
   $("priceInput").value = editing ? String(it.price) : "";
-  $("restInput").checked = editing && it.hidden === true;
+  $("restInput").checked = !(editing && it.hidden === true);   // 緑（オン）＝レジに表示、白（オフ）＝お休み
   $("restRow").hidden = !editing;
   $("itemDelete").hidden = !editing;
   $("nameErr").textContent = ""; $("priceErr").textContent = "";
@@ -565,7 +565,7 @@ $("itemForm").addEventListener("submit", (ev) => {
   let cat;
   if (editingIndex >= 0) {
     cat = updateItem(state.cat, editingIndex, r.value);
-    if ((cat.items[editingIndex].hidden === true) !== $("restInput").checked) cat = toggleHidden(cat, editingIndex);
+    if ((cat.items[editingIndex].hidden === true) === $("restInput").checked) cat = toggleHidden(cat, editingIndex);
   } else {
     cat = addItem(state.cat, r.value, openFolderId);
   }
@@ -575,7 +575,7 @@ $("itemForm").addEventListener("submit", (ev) => {
 $("itemDelete").addEventListener("click", () => {
   const it = state.cat.items[editingIndex];
   if (!it) return;
-  if (!confirm(`「${it.name}」を消しますか？\n（少しの間だけ出さないなら「お休みにする」が安心です）`)) return;
+  if (!confirm(`「${it.name}」を消しますか？\n（少しの間だけ出さないなら「レジに表示する」を白にするのが安心です）`)) return;
   closeItemSheet();
   changed(removeItem(state.cat, editingIndex), `「${it.name}」を消しました`);
 });
