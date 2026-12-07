@@ -7,7 +7,7 @@
 
 <title>クッキー屋さん レジ</title>
 
-<link rel="stylesheet" href="register.css?v=10">
+<link rel="stylesheet" href="register.css?v=11">
 <style>
 .admin-link {
     display: flex;
@@ -42,7 +42,8 @@
   <div class="admin-wrap"><a href="admin.html" id="adminLink" class="gbtn admin-link">商品の管理（並び替え・お休み・追加）</a></div>
 </main>
 
-<aside id="checkout" class="checkout glass">
+<aside id="checkout" class="checkout glass sheet-closed">
+  <button type="button" id="sheetGrab" class="sheet-grab" aria-expanded="false" aria-label="お会計の欄を開く"></button>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden>
     <span>全部リセットしました。</span>
     <button type="button" id="undoBtn" class="gbtn">元に戻す</button>
@@ -360,6 +361,39 @@ pickedToggle.addEventListener("click", () => {
   pickedToggle.querySelector(".tg-b").textContent = open ? "を閉じる" : "を見る";
   pickedToggle.querySelector(".tg-icon").textContent = open ? "▼" : "▲";
 });
+
+// スマホ幅：会計欄をたたんでおき、つまみ・合計をタップするか上へ引き出すと開く
+const sheetGrab = document.getElementById("sheetGrab");
+const sheetHead = checkout.querySelector(".head");
+let sheetAnimTimer = 0;
+function setSheet(open) {
+  if (checkout.classList.contains("sheet-closed") === !open) return;
+  checkout.classList.add("sheet-anim");
+  checkout.classList.toggle("sheet-closed", !open);
+  sheetGrab.setAttribute("aria-expanded", open);
+  sheetGrab.setAttribute("aria-label", open ? "お会計の欄をたたむ" : "お会計の欄を開く");
+  clearTimeout(sheetAnimTimer);
+  sheetAnimTimer = setTimeout(() => checkout.classList.remove("sheet-anim"), 320);
+}
+const sheetIsOpen = () => !checkout.classList.contains("sheet-closed");
+let sheetDrag = null, sheetSwipedAt = 0;
+for (const zone of [sheetGrab, sheetHead]) {
+  zone.addEventListener("pointerdown", e => { sheetDrag = { y: e.clientY }; });
+  zone.addEventListener("click", e => {
+    if (Date.now() - sheetSwipedAt < 400) return;          // 引き出した直後のタップ扱いは無視
+    if (e.target.closest("#pickedToggle")) return;         // 「選んだ商品を見る」は今までどおり
+    setSheet(!sheetIsOpen());
+  });
+}
+addEventListener("pointerup", e => {
+  if (!sheetDrag) return;
+  const dy = e.clientY - sheetDrag.y;
+  sheetDrag = null;
+  if (Math.abs(dy) < 24) return;
+  sheetSwipedAt = Date.now();
+  setSheet(dy < 0);
+});
+addEventListener("pointercancel", () => { sheetDrag = null; });
 
 if (window.ResizeObserver) {
   new ResizeObserver(([e]) => document.documentElement.style.setProperty("--dock-h", e.target.offsetHeight + "px")).observe(checkout);

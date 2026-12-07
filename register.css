@@ -330,6 +330,7 @@ main { min-width: 0; padding-bottom: calc(var(--dock-h, 230px) + 32px); }
   mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
 }
 .picked-title { display: none; }
+.sheet-grab { display: none; }
 .picked-more {
   margin: 0;
   padding: 4px 0;
@@ -471,6 +472,41 @@ main { min-width: 0; padding-bottom: calc(var(--dock-h, 230px) + 32px); }
   .cash-input, .change-value { flex: 1 1 0; }
   .tg-a { display: block; }
   .checkout:not(.open) .picked-more { display: none; }
+
+  /* 会計欄はたたんでおき、つまみ・合計をタップするか上へ引き出すと開く */
+  .register .sheet-grab {
+    display: block;
+    width: 100%;
+    height: 22px;
+    margin: -10px 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .register .sheet-grab::before {
+    content: "";
+    display: block;
+    width: 44px;
+    height: 5px;
+    margin: 0 auto;
+    border-radius: 999px;
+    background: rgba(70,55,50,.3);
+  }
+  .register .head { touch-action: none; cursor: pointer; }
+  .register .pay, .register .actions {
+    max-height: 160px;
+    transition: max-height .28s ease, margin .28s ease, opacity .2s ease, visibility .28s;
+  }
+  .register .sheet-anim .pay, .register .sheet-anim .actions { overflow: hidden; }
+  .register .sheet-closed .pay, .register .sheet-closed .actions {
+    max-height: 0;
+    margin-top: 0;
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+  }
 }
 
 @media (max-width: 359px) {
