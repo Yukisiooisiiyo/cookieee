@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>お会計（お客さま用）</title>
 
-<link rel="stylesheet" href="register.css?v=3">
+<link rel="stylesheet" href="register.css?v=4">
 <style>
 main { padding-bottom: calc(var(--dock-h, 110px) + 16px); }
 #total { font-size: 36px; }
@@ -20,7 +20,10 @@ main { padding-bottom: calc(var(--dock-h, 110px) + 16px); }
 
 <body class="sub" ontouchstart="">
 
-<header class="topbar glass"><span>お会計</span></header>
+<header class="topbar">
+  <div class="brand" aria-hidden="true">COOKIE<br>SHOP POS</div>
+  <h1 class="page-title">お会計</h1>
+</header>
 
 <main>
   <nav class="genre-bar glass" id="genreBar" aria-label="ジャンルで絞り込む" hidden>
