@@ -32,12 +32,7 @@ body::before {
   top: 0; right: 0; bottom: 0; left: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(circle 55vmax at 0% 0%, #ffd0b4 0%, transparent 62%),
-    radial-gradient(circle 50vmax at 100% 10%, #f8c4da 0%, transparent 60%),
-    radial-gradient(circle 60vmax at 90% 72%, #d9cbfa 0%, transparent 62%),
-    radial-gradient(circle 55vmax at 8% 92%, #ffc2bd 0%, transparent 60%),
-    linear-gradient(160deg, #ffeadd, #f7deee 55%, #e2e6fb);
+  background: #fbe3d6 url(bg.jpg) center / cover no-repeat;
 }
 
 /* ガラス */
@@ -284,7 +279,7 @@ main { min-width: 0; padding-bottom: calc(var(--dock-h, 230px) + 32px); }
   font-weight: 700;
   color: var(--muted);
 }
-.has-qty .qty-val { background: var(--accent); color: #fff; }
+.has-qty .qty-val { color: var(--ink); }
 
 /* 会計エリア（幅900px未満は下に固定） */
 .checkout {
