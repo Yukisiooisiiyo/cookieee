@@ -34,6 +34,15 @@ body::before {
   pointer-events: none;
   background: #fbe3d6 url(bg.jpg) center / cover no-repeat;
 }
+/* 画面全体にうすくかける寒色の膜（押す操作は通す） */
+body::after {
+  content: "";
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 100;
+  pointer-events: none;
+  background: rgba(96,140,255,.13);
+}
 
 /* ガラス */
 .glass {
@@ -216,7 +225,6 @@ main { min-width: 0; padding-bottom: calc(var(--dock-h, 230px) + 32px); }
   box-shadow: 0 4px 16px rgba(130,80,70,.10);
 }
 .item.has-qty {
-  background: rgba(255,244,234,.96);
   border-color: var(--accent);
   box-shadow: 0 6px 20px rgba(120,72,40,.22);
 }
