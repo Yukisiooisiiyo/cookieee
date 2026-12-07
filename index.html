@@ -5,233 +5,92 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
-<title>クッキーレジメインメニュー</title>
+<title>クッキー屋さん レジ</title>
 
+<link rel="stylesheet" href="register.css?v=2">
 <style>
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-body {
-    touch-action: manipulation;
-    margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont,"Hiragino Sans","Yu Gothic", sans-serif;
-    background-color: #d1dde4;
-    color:aliceblue;
-    padding-bottom: 330px
-}
-    
-header {
-    background: #1e2a38;
-    color: #fff;
-    padding: 8px 12px 7px;
-    text-align: center;
-    position: sticky;
-    top: 0;
-    z-index: 5;
-    box-shadow:0 2px 6px rgba(0,0,0,0.08);
-}
-
-header h1 { 
-    font-size: 15px;
-    margin: 0; 
-    font-weight: 700;
-    letter-spacing: 0.02em;
-
-
-}
-
-.list {
-    padding: 6px 6px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 5px;
-}
-.item {
-    background: #fff;
-    border-radius: 9px;
-    padding: 5px 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
-    min-width: 0;
-}
-
-.item.has-qty {
-    background: #fff8e8;
-    outline: 1.5px solid #f0cd82;
-}
-.info { min-width: 0; }
-.name {
-    font-size: 11.5px;
-    font-weight: 700;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    line-height: 1.25;
-    color: #8a7a5f;
-}
-.price {
-    font-size: 10px;
-    color: #8a7a5f;
-    margin-top: 0;
-  }
-.subtotal {
-    font-size: 10px;
-    color: #c67c1e;
-    font-weight: 700;
-    margin-top: 0;
-    min-height: 12px;
-}
-.qty-control {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px;
-}
-.qty-btn {
-    width: 24px;
-    height: 24px;
-    flex-shrink: 0;
-    border-radius: 50%;
-    border: none;
-    background: #f0dcb0;
-    color: #7a5a1e;
-    font-size: 15px;
-    font-weight: 700;
+.admin-link {
     display: flex;
     align-items: center;
     justify-content: center;
-    line-height: 1;
-    padding: 0;
-}
-.qty-btn:active { background: #e2c78a; }
-.qty-btn.plus { background: #e8b04b; color: #fff; }
-.qty-btn.plus:active { background: #d69c34; }
-.qty-val {
-    flex: 1;
+    max-width: 480px;
+    min-height: 52px;
+    margin: 24px auto 0;
+    padding: 8px 12px;
     text-align: center;
-    font-size: 14px;
-    font-weight: 700;
-    color: #8a7a5f;
+    text-decoration: none;
 }
-.footer {
+.admin-wrap { padding: 0 12px; }
+.toast {
     position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: #fff;
-    border-top: 1.5px solid #eee0c4;
-    padding: 7px 14px calc(8px + env(safe-area-inset-bottom));
-    box-shadow: 0 -4px 12px rgba(0,0,0,0.06);
-}
-
-
-
-.total-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-bottom: 3px;
-}
-.total-label { font-size: 12px; color: #8a7a5f; font-weight: 700; }
-.total-value { font-size: 24px; font-weight: 700; color: #c67c1e; }
-.count-label { font-size: 11px; color: #a89877; margin-top: -3px; margin-bottom: 5px; text-align: right; }
-.cash-row {
+    left: 12px;
+    right: 12px;
+    bottom: calc(var(--dock-h, 230px) + 8px);
+    z-index: 30;
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
-}
-.cash-row label {
-    font-size: 12px;
-    color: #8a7a5f;
-    font-weight: 700;
-    white-space: nowrap;
-}
-.cash-input {
-    flex: 1;
+    justify-content: space-between;
+    padding: 8px 8px 8px 16px;
+    border-radius: 18px;
     font-size: 16px;
     font-weight: 700;
-    text-align: right;
-    padding: 6px 8px;
-    border-radius: 8px;
-    border: 1.5px solid #eee0c4;
-    background: #fffdf7;
-    color: #3a2e1f;
-    min-width: 0;
 }
-.cash-input:focus { outline: none; border-color: #e8b04b; }
-.change-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-bottom: 8px;
+.toast[hidden] { display: none; }
+.toast .gbtn { flex-shrink: 0; margin-left: 8px; padding: 0 16px; }
+.gbtn.primary:disabled { opacity: .8; }
+@media (min-width: 900px) {
+    .toast { left: auto; right: 16px; top: 64px; bottom: auto; width: calc(var(--panel-w) - 32px); }
 }
-.change-label { font-size: 12px; color: #8a7a5f; font-weight: 700; }
-.change-value { font-size: 20px; font-weight: 700; }
-.change-value.ok { color: #4a8a3a; }
-.change-value.short { color: #c04040; }
-.change-value.zero { color: #a89877; }
-.save {
-    width: 20%;
-    padding: 20px;
-    border: none;
-    border-radius: 8px;
-    background: #fff6d5;
-    color: #5e5950;
-    font-size: 13px;
-    font-weight: 700;
-}
-.save:active { background: #e7ddb8; }  
-
-.reset-btn {
-    width: 100%;
-    padding: 7px;
-    border: none;
-    border-radius: 8px;
-    background: #f2f2f2;
-    color: #666;
-    font-size: 13px;
-    font-weight: 700;
-}
-.reset-btn:active { background: #e6e6e6; }
-
-.admin-link-wrap { text-align: center; }
-.admin-link { display: inline-block; padding: 14px 20px; font-size: 12px; color: #8a7a5f; text-decoration: none; }
-
-
 </style>
-</head> 
+</head>
 
 
-<body ontouchstart="">
+<body class="register" ontouchstart="">
 
-<header><h1>クッキーPOSメインメニュー</h1></header>
+<header class="topbar glass">
+  <span>クッキー屋さん レジ</span>
+  <span id="topCount" aria-hidden="true">0点</span>
+</header>
 
-<div class="list" id="list"></div>
+<main>
+  <div class="list" id="list"></div>
+  <div class="admin-wrap"><a href="admin.html" id="adminLink" class="gbtn admin-link">商品の管理（並び替え・お休み・追加）</a></div>
+</main>
 
-<div class="admin-link-wrap"><a href="admin.html" class="admin-link">商品の管理</a></div>
+<aside id="checkout" class="checkout glass">
+  <ul id="picked"></ul>
 
-<div class="footer">
-    <div class="total-row">
+  <div class="head">
+    <div class="sum">
+      <div class="total-line">
         <span class="total-label">合計</span>
-        <span class="total-value" id="total">\0</span>
+        <span id="total">¥0</span>
+      </div>
+      <div id="countLabel">点数: 0点</div>
     </div>
-
-    <div class="count-label" id="countLabel">点数:0点</div>
-
-    <div class="cash-row">
-    <label for="cashInput">お預かり</label>
-    <input type="number" inputmode="numeric" id="cashInput" class="cash-input" placeholder="0">
-  </div>
-  <div class="change-row">
-    <span class="change-label">お釣り</span>
-    <span class="change-value zero" id="change">¥0</span>
+    <button type="button" id="pickedToggle" class="gbtn" aria-expanded="false" aria-controls="picked">選んだ商品 ▲</button>
   </div>
 
-  <div class = "save" id="save">save</div>
+  <div class="pay">
+    <div class="cash">
+      <label for="cashInput" class="field-label">お預かり</label>
+      <input type="number" inputmode="numeric" id="cashInput" class="cash-input" placeholder="0">
+    </div>
+    <div class="chg">
+      <span class="field-label">お釣り</span>
+      <span class="change-value zero" id="change">¥0</span>
+    </div>
+  </div>
 
-  <button class="reset-btn" id="resetBtn">全部リセット</button>
+  <div class="actions">
+    <button type="button" id="resetBtn" class="reset-btn">全部リセット<small>次のお客さんへ</small></button>
+    <button type="button" class="gbtn primary" id="save">売上を記録する</button>
+  </div>
+</aside>
 
+<div id="toast" class="toast glass" role="status" aria-live="polite" hidden>
+  <span>全部リセットしました。</span>
+  <button type="button" id="undoBtn" class="gbtn">元に戻す</button>
 </div>
 
 <script type="module">
@@ -291,7 +150,7 @@ function debugAlertError(err) {
     console.error(err);
     return;
   }
-  alert("保存に失敗しました: " + err.message);
+  alert("売上を記録できませんでした。通信を確かめて、もう一度「売上を記録する」を押してください。\n（詳しい内容: " + err.message + "）");
 }
 // ▲▲▲ DEBUG ここまで ▲▲▲
 
@@ -302,6 +161,8 @@ const totalEl = document.getElementById("total");
 const countEl = document.getElementById("countLabel");
 const cashInput = document.getElementById("cashInput");
 const changeEl = document.getElementById("change");
+const pickedEl = document.getElementById("picked");
+const topCountEl = document.getElementById("topCount");
 
 
 
@@ -331,7 +192,20 @@ cashInput.addEventListener("input", () => {
   updateChange(total);
 });
 
+// キーボード操作中のボタンを、描き直した後に選び直すための目印
+function focusedQtySelector() {
+  const el = document.activeElement;
+  if (!el || !el.classList.contains("qty-btn")) return null;
+  try {
+    if (!el.matches(":focus-visible")) return null;
+  } catch {
+    return null;
+  }
+  return (el.classList.contains("plus") ? ".plus" : ".minus") + `[data-i="${el.dataset.i}"]`;
+}
+
 function render() {
+  const keepFocus = focusedQtySelector();
   listEl.innerHTML = "";
   items.forEach((item, i) => {
     const qty = qtys[i];
@@ -341,13 +215,15 @@ function render() {
     row.innerHTML = `
       <div class="info">
         <div class="name">${escapeHtml(item.name)}</div>
-        <div class="price">${yen(item.price)}</div>
-        <div class="subtotal">${qty > 0 ? yen(sub) : "&nbsp;"}</div>
+        <div class="price-row">
+          <span class="price">${yen(item.price)}</span>
+          <span class="subtotal">${qty > 0 ? yen(sub) : "&nbsp;"}</span>
+        </div>
       </div>
       <div class="qty-control">
-        <button class="qty-btn minus" data-i="${i}">−</button>
+        <button type="button" class="qty-btn minus" data-i="${i}" aria-label="${escapeHtml(item.name)}を1つ減らす">−</button>
         <span class="qty-val">${qty}</span>
-        <button class="qty-btn plus" data-i="${i}">＋</button>
+        <button type="button" class="qty-btn plus" data-i="${i}" aria-label="${escapeHtml(item.name)}を1つ増やす">＋</button>
       </div>
     `;
     listEl.appendChild(row);
@@ -373,6 +249,13 @@ function render() {
   totalEl.textContent = yen(total);
   countEl.textContent = "点数: " + count + "点";
   updateChange(total);
+
+  const picked = items.map((it, i) => [it, qtys[i]]).filter(([, q]) => q > 0);
+  pickedEl.innerHTML = picked.length
+    ? picked.map(([it, q]) => `<li><span class="pn">${escapeHtml(it.name)}</span><span class="pq">× ${q}</span><span class="ps">${yen(it.price * q)}</span></li>`).join("")
+    : `<li class="empty">まだ商品が選ばれていません</li>`;
+  topCountEl.textContent = count + "点";
+  if (keepFocus) listEl.querySelector(keepFocus).focus({ preventScroll: true });
 }
 
 
@@ -395,31 +278,99 @@ async function doSave() {
   await saveUriage(combined);
 }
 
+let restoreTimer;
 document.getElementById("save").addEventListener("click", async () => {
   const saveBtn = document.getElementById("save");
-  const originalText = saveBtn.textContent;
+  if (saveBtn.disabled) return;
+  clearTimeout(restoreTimer);
+  saveBtn.disabled = true;
+  const originalText = "売上を記録する";
 
-  debugSetButtonText("保存中…"); 
+  debugSetButtonText("記録中…");
 
   try {
     await doSave();
-    debugSetButtonText("保存しました！"); 
+    debugSetButtonText("記録しました ✓");
   } catch (err) {
-    debugAlertError(err); 
+    debugAlertError(err);
     debugSetButtonText(originalText);
     return;
+  } finally {
+    saveBtn.disabled = false;
   }
 
   if (DEBUG) {
-    setTimeout(() => { saveBtn.textContent = originalText; }, 1500);
+    restoreTimer = setTimeout(() => { saveBtn.textContent = originalText; }, 1500);
   }
 });
 
+// 全部リセットと「元に戻す」
+const toast = document.getElementById("toast");
+let snap = null;
+let toastTimer;
+
+function closeToast() {
+  clearTimeout(toastTimer);
+  toast.hidden = true;
+  snap = null;
+}
+
+function hasInput() {
+  return qtys.some(q => q > 0) || cashInput.value !== "";
+}
+
 document.getElementById("resetBtn").addEventListener("click", () => {
+  // 空の状態でもう一度押しても、直前の「元に戻す」は残す
+  const before = hasInput() ? { q: qtys.slice(), cash: cashInput.value } : null;
   for (let i = 0; i < qtys.length; i++) qtys[i] = 0;
   cashInput.value = "";
   render();
+  if (!before) return;
+  snap = before;
+  clearTimeout(toastTimer);
+  toast.hidden = false;
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 10000);
 });
+
+document.getElementById("undoBtn").addEventListener("click", () => {
+  if (!snap) return;
+  for (let i = 0; i < qtys.length; i++) qtys[i] = snap.q[i];
+  cashInput.value = snap.cash;
+  render();
+  closeToast();
+});
+
+listEl.addEventListener("click", e => {
+  if (e.target.closest(".qty-btn")) closeToast();
+});
+cashInput.addEventListener("input", closeToast);
+
+document.getElementById("adminLink").addEventListener("click", e => {
+  if (hasInput() && !confirm("入力中のお会計は消えます。商品の管理を開きますか？")) e.preventDefault();
+});
+
+// 見た目のための処理
+const checkout = document.getElementById("checkout");
+const pickedToggle = document.getElementById("pickedToggle");
+
+pickedToggle.addEventListener("click", () => {
+  const open = checkout.classList.toggle("open");
+  pickedToggle.setAttribute("aria-expanded", open);
+  pickedToggle.textContent = "選んだ商品 " + (open ? "▼" : "▲");
+});
+
+if (window.ResizeObserver) {
+  new ResizeObserver(([e]) => document.documentElement.style.setProperty("--dock-h", e.target.offsetHeight + "px")).observe(checkout);
+}
+
+document.addEventListener("pointerdown", e => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const btn = e.target.closest(".gbtn, .qty-btn");
+  if (!btn) return;
+  const rect = btn.getBoundingClientRect();
+  btn.style.setProperty("--hx", e.clientX - rect.left + "px");
+  btn.style.setProperty("--hy", e.clientY - rect.top + "px");
+}, { passive: true });
 
 render();
 </script>
