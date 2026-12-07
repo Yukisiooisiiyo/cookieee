@@ -376,24 +376,64 @@ function setSheet(open) {
   sheetAnimTimer = setTimeout(() => checkout.classList.remove("sheet-anim"), 320);
 }
 const sheetIsOpen = () => !checkout.classList.contains("sheet-closed");
+// 引いているあいだは指の動きに合わせて欄の高さを変え、離したら近いほうへ収める
+const sheetParts = [checkout.querySelector(".pay"), checkout.querySelector(".actions")];
+const sheetPhone = matchMedia("(max-width: 599px)");
 let sheetDrag = null, sheetSwipedAt = 0;
+function sheetPaint(p) {
+  for (const [k, el] of sheetParts.entries()) {
+    el.style.transition = "none";
+    el.style.overflow = "hidden";
+    el.style.visibility = "visible";
+    el.style.maxHeight = sheetDrag.heights[k] * p + "px";
+    el.style.marginTop = 6 * p + "px";
+    el.style.opacity = p;
+  }
+}
+function sheetRelease() {
+  for (const el of sheetParts)
+    for (const prop of ["transition", "overflow", "visibility", "max-height", "margin-top", "opacity"]) el.style.removeProperty(prop);
+}
 for (const zone of [sheetGrab, sheetHead]) {
-  zone.addEventListener("pointerdown", e => { sheetDrag = { y: e.clientY }; });
+  zone.addEventListener("pointerdown", e => {
+    if (!sheetPhone.matches) return;
+    const heights = sheetParts.map(el => el.scrollHeight);
+    sheetDrag = { y: e.clientY, wasOpen: sheetIsOpen(), heights, travel: heights[0] + heights[1] + 12, moved: false, p: sheetIsOpen() ? 1 : 0 };
+  });
   zone.addEventListener("click", e => {
+    if (!sheetPhone.matches) return;
     if (Date.now() - sheetSwipedAt < 400) return;          // 引き出した直後のタップ扱いは無視
     if (e.target.closest("#pickedToggle")) return;         // 「選んだ商品を見る」は今までどおり
     setSheet(!sheetIsOpen());
   });
 }
-addEventListener("pointerup", e => {
+addEventListener("pointermove", e => {
   if (!sheetDrag) return;
   const dy = e.clientY - sheetDrag.y;
+  if (!sheetDrag.moved && Math.abs(dy) < 6) return;
+  sheetDrag.moved = true;
+  sheetDrag.p = Math.min(1, Math.max(0, (sheetDrag.wasOpen ? 1 : 0) - dy / sheetDrag.travel));
+  sheetPaint(sheetDrag.p);
+}, { passive: true });
+function sheetEnd(e, cancelled) {
+  if (!sheetDrag) return;
+  const d = sheetDrag;
   sheetDrag = null;
-  if (Math.abs(dy) < 24) return;
+  if (!d.moved) return;
+  const dy = e.clientY - d.y;
+  // はっきり引いたらその向きへ、少しだけなら近いほうへ
+  const open = cancelled ? d.wasOpen : dy < -24 ? true : dy > 24 ? false : d.p > .5;
   sheetSwipedAt = Date.now();
-  setSheet(dy < 0);
-});
-addEventListener("pointercancel", () => { sheetDrag = null; });
+  checkout.offsetHeight;                                    // 指を離した位置から動き出すようにする
+  sheetRelease();
+  if (open === d.wasOpen) {
+    checkout.classList.add("sheet-anim");
+    clearTimeout(sheetAnimTimer);
+    sheetAnimTimer = setTimeout(() => checkout.classList.remove("sheet-anim"), 320);
+  } else setSheet(open);
+}
+addEventListener("pointerup", e => sheetEnd(e, false));
+addEventListener("pointercancel", e => sheetEnd(e, true));
 
 if (window.ResizeObserver) {
   new ResizeObserver(([e]) => document.documentElement.style.setProperty("--dock-h", e.target.offsetHeight + "px")).observe(checkout);
