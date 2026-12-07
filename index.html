@@ -7,7 +7,7 @@
 
 <title>クッキー屋さん レジ</title>
 
-<link rel="stylesheet" href="register.css?v=2">
+<link rel="stylesheet" href="register.css?v=3">
 <style>
 .admin-link {
     display: flex;
@@ -21,26 +21,8 @@
     text-decoration: none;
 }
 .admin-wrap { padding: 0 12px; }
-.toast {
-    position: fixed;
-    left: 12px;
-    right: 12px;
-    bottom: calc(var(--dock-h, 230px) + 8px);
-    z-index: 30;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 8px 8px 16px;
-    border-radius: 18px;
-    font-size: 16px;
-    font-weight: 700;
-}
-.toast[hidden] { display: none; }
 .toast .gbtn { flex-shrink: 0; margin-left: 8px; padding: 0 16px; }
 .gbtn.primary:disabled { opacity: .8; }
-@media (min-width: 900px) {
-    .toast { left: auto; right: 16px; top: 64px; bottom: auto; width: calc(var(--panel-w) - 32px); }
-}
 </style>
 </head>
 
@@ -53,32 +35,44 @@
 </header>
 
 <main>
+  <nav class="genre-bar glass" id="genreBar" aria-label="ジャンルで絞り込む" hidden>
+    <div class="genre-tabs" id="genreTabs"><span class="genre-pill" aria-hidden="true"></span></div>
+  </nav>
   <div class="list" id="list"></div>
   <div class="admin-wrap"><a href="admin.html" id="adminLink" class="gbtn admin-link">商品の管理（並び替え・お休み・追加）</a></div>
 </main>
 
 <aside id="checkout" class="checkout glass">
-  <ul id="picked"></ul>
-
-  <div class="head">
-    <div class="sum">
-      <div class="total-line">
-        <span class="total-label">合計</span>
-        <span id="total">¥0</span>
-      </div>
-      <div id="countLabel">点数: 0点</div>
-    </div>
-    <button type="button" id="pickedToggle" class="gbtn" aria-expanded="false" aria-controls="picked">選んだ商品 ▲</button>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span>全部リセットしました。</span>
+    <button type="button" id="undoBtn" class="gbtn">元に戻す</button>
   </div>
 
-  <div class="pay">
-    <div class="cash">
-      <label for="cashInput" class="field-label">お預かり</label>
-      <input type="number" inputmode="numeric" id="cashInput" class="cash-input" placeholder="0">
+  <h2 class="picked-title">選んだ商品</h2>
+  <ul id="picked"></ul>
+  <p id="pickedMore" class="picked-more" hidden></p>
+
+  <div class="sum-card">
+    <div class="head">
+      <div class="sum">
+        <div class="total-line">
+          <span class="total-label">合計</span>
+          <span id="total">¥0</span>
+        </div>
+        <div id="countLabel">点数: 0点</div>
+      </div>
+      <button type="button" id="pickedToggle" class="gbtn" aria-expanded="false" aria-controls="picked"><span class="tg-text"><span class="tg-a">選んだ商品</span><span class="tg-b">を見る</span></span><span class="tg-icon" aria-hidden="true">▲</span></button>
     </div>
-    <div class="chg">
-      <span class="field-label">お釣り</span>
-      <span class="change-value zero" id="change">¥0</span>
+
+    <div class="pay">
+      <div class="cash">
+        <label for="cashInput" class="field-label">お預かり</label>
+        <input type="number" inputmode="numeric" id="cashInput" class="cash-input" placeholder="0">
+      </div>
+      <div class="chg">
+        <span class="field-label">お釣り</span>
+        <span class="change-value zero" id="change">¥0</span>
+      </div>
     </div>
   </div>
 
@@ -88,12 +82,8 @@
   </div>
 </aside>
 
-<div id="toast" class="toast glass" role="status" aria-live="polite" hidden>
-  <span>全部リセットしました。</span>
-  <button type="button" id="undoBtn" class="gbtn">元に戻す</button>
-</div>
-
 <script type="module">
+import { genreOf, presentTabs, countsByGenre, isVisible, mountGenreTabs, watchPickedMore } from "./register-shared.js?v=3";
 let data;
 try {
   const res = await fetch("./item.json", { cache: "no-store" });
@@ -164,6 +154,11 @@ const changeEl = document.getElementById("change");
 const pickedEl = document.getElementById("picked");
 const topCountEl = document.getElementById("topCount");
 
+const genreKeys = items.map(it => genreOf(it.name));
+let genre = "all";
+const tabs = mountGenreTabs(document.getElementById("genreBar"), presentTabs(genreKeys),
+  key => { genre = key; tabs.select(key, true); render(); window.scrollTo(0, 0); });
+const pickedMore = watchPickedMore(pickedEl, document.getElementById("pickedMore"));
 
 
 function yen(n) {
@@ -208,22 +203,23 @@ function render() {
   const keepFocus = focusedQtySelector();
   listEl.innerHTML = "";
   items.forEach((item, i) => {
+    if (!isVisible(genreKeys, i, genre)) return;
     const qty = qtys[i];
     const sub = item.price * qty;
     const row = document.createElement("div");
     row.className = "item" + (qty > 0 ? " has-qty" : "");
     row.innerHTML = `
-      <div class="info">
-        <div class="name">${escapeHtml(item.name)}</div>
+      <div class="name">${escapeHtml(item.name)}</div>
+      <div class="buy-row">
         <div class="price-row">
           <span class="price">${yen(item.price)}</span>
           <span class="subtotal">${qty > 0 ? yen(sub) : "&nbsp;"}</span>
         </div>
-      </div>
-      <div class="qty-control">
-        <button type="button" class="qty-btn minus" data-i="${i}" aria-label="${escapeHtml(item.name)}を1つ減らす">−</button>
-        <span class="qty-val">${qty}</span>
-        <button type="button" class="qty-btn plus" data-i="${i}" aria-label="${escapeHtml(item.name)}を1つ増やす">＋</button>
+        <div class="qty-control">
+          <button type="button" class="qty-btn minus" data-i="${i}" aria-label="${escapeHtml(item.name)}を1つ減らす">−</button>
+          <span class="qty-val">${qty}</span>
+          <button type="button" class="qty-btn plus" data-i="${i}" aria-label="${escapeHtml(item.name)}を1つ増やす">＋</button>
+        </div>
       </div>
     `;
     listEl.appendChild(row);
@@ -255,7 +251,9 @@ function render() {
     ? picked.map(([it, q]) => `<li><span class="pn">${escapeHtml(it.name)}</span><span class="pq">× ${q}</span><span class="ps">${yen(it.price * q)}</span></li>`).join("")
     : `<li class="empty">まだ商品が選ばれていません</li>`;
   topCountEl.textContent = count + "点";
-  if (keepFocus) listEl.querySelector(keepFocus).focus({ preventScroll: true });
+  tabs.setCounts(countsByGenre(genreKeys, qtys));
+  pickedMore.update();
+  if (keepFocus) listEl.querySelector(keepFocus)?.focus({ preventScroll: true });
 }
 
 
@@ -320,6 +318,9 @@ function hasInput() {
 }
 
 document.getElementById("resetBtn").addEventListener("click", () => {
+  genre = "all"; tabs.select("all", false);
+  document.getElementById("genreTabs").scrollLeft = 0;
+  window.scrollTo(0, 0);
   // 空の状態でもう一度押しても、直前の「元に戻す」は残す
   const before = hasInput() ? { q: qtys.slice(), cash: cashInput.value } : null;
   for (let i = 0; i < qtys.length; i++) qtys[i] = 0;
@@ -356,7 +357,8 @@ const pickedToggle = document.getElementById("pickedToggle");
 pickedToggle.addEventListener("click", () => {
   const open = checkout.classList.toggle("open");
   pickedToggle.setAttribute("aria-expanded", open);
-  pickedToggle.textContent = "選んだ商品 " + (open ? "▼" : "▲");
+  pickedToggle.querySelector(".tg-b").textContent = open ? "を閉じる" : "を見る";
+  pickedToggle.querySelector(".tg-icon").textContent = open ? "▼" : "▲";
 });
 
 if (window.ResizeObserver) {
@@ -371,6 +373,23 @@ document.addEventListener("pointerdown", e => {
   btn.style.setProperty("--hx", e.clientX - rect.left + "px");
   btn.style.setProperty("--hy", e.clientY - rect.top + "px");
 }, { passive: true });
+
+// キーボードが出て画面が低くなっても、右パネルのお預かり欄と記録ボタンが隠れないようにする
+const root = document.documentElement;
+const wide = matchMedia("(min-width: 900px)");
+const vv = window.visualViewport;
+function fitPanel() {
+  const h = vv ? vv.height : innerHeight;
+  root.style.setProperty("--vvh", h + "px");
+  // 900px以上の右パネルにだけ使う。スマホ（例：320×568）では付けない
+  root.classList.toggle("short", wide.matches && h < 600);
+  if (wide.matches && document.activeElement === cashInput)
+    checkout.scrollTop = checkout.scrollHeight;
+}
+(vv || window).addEventListener("resize", fitPanel);
+wide.addEventListener?.("change", fitPanel);
+cashInput.addEventListener("focus", fitPanel);
+fitPanel();
 
 render();
 </script>

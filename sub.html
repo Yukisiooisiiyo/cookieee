@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>お会計（お客さま用）</title>
 
-<link rel="stylesheet" href="register.css?v=2">
+<link rel="stylesheet" href="register.css?v=3">
 <style>
 main { padding-bottom: calc(var(--dock-h, 110px) + 16px); }
 #total { font-size: 36px; }
+@media (max-width: 359px) { #total { font-size: 30px; } }
 @media (min-width: 900px) {
     main { padding-bottom: 24px; }
     #total { font-size: 48px; }
@@ -22,25 +23,33 @@ main { padding-bottom: calc(var(--dock-h, 110px) + 16px); }
 <header class="topbar glass"><span>お会計</span></header>
 
 <main>
+  <nav class="genre-bar glass" id="genreBar" aria-label="ジャンルで絞り込む" hidden>
+    <div class="genre-tabs" id="genreTabs"><span class="genre-pill" aria-hidden="true"></span></div>
+  </nav>
   <div class="list" id="list"></div>
 </main>
 
 <aside id="checkout" class="checkout glass">
+  <h2 class="picked-title">選んだ商品</h2>
   <ul id="picked"></ul>
+  <p id="pickedMore" class="picked-more" hidden></p>
 
-  <div class="head">
-    <div class="sum">
-      <div class="total-line">
-        <span class="total-label">合計</span>
-        <span id="total">¥0</span>
+  <div class="sum-card">
+    <div class="head">
+      <div class="sum">
+        <div class="total-line">
+          <span class="total-label">合計</span>
+          <span id="total">¥0</span>
+        </div>
+        <div id="countLabel">点数: 0点</div>
       </div>
-      <div id="countLabel">点数: 0点</div>
+      <button type="button" id="pickedToggle" class="gbtn" aria-expanded="false" aria-controls="picked"><span class="tg-text"><span class="tg-a">選んだ商品</span><span class="tg-b">を見る</span></span><span class="tg-icon" aria-hidden="true">▲</span></button>
     </div>
-    <button type="button" id="pickedToggle" class="gbtn" aria-expanded="false" aria-controls="picked">選んだ商品 ▲</button>
   </div>
 </aside>
 
 <script type="module">
+import { genreOf, presentTabs, countsByGenre, isVisible, mountGenreTabs, watchPickedMore } from "./register-shared.js?v=3";
 let data;
 try {
   const res = await fetch("./item.json", { cache: "no-store" });
@@ -64,6 +73,12 @@ const totalEl = document.getElementById("total");
 const countEl = document.getElementById("countLabel");
 const pickedEl = document.getElementById("picked");
 
+const genreKeys = items.map(it => genreOf(it.name));
+let genre = "all";
+const tabs = mountGenreTabs(document.getElementById("genreBar"), presentTabs(genreKeys),
+  key => { genre = key; tabs.select(key, true); render(); window.scrollTo(0, 0); });
+const pickedMore = watchPickedMore(pickedEl, document.getElementById("pickedMore"));
+
 function yen(n) {
   return "¥" + n.toLocaleString("ja-JP");
 }
@@ -84,22 +99,23 @@ function render() {
   const keepFocus = focusedQtySelector();
   listEl.innerHTML = "";
   items.forEach((item, i) => {
+    if (!isVisible(genreKeys, i, genre)) return;
     const qty = qtys[i];
     const sub = item.price * qty;
     const row = document.createElement("div");
     row.className = "item" + (qty > 0 ? " has-qty" : "");
     row.innerHTML = `
-      <div class="info">
-        <div class="name">${escapeHtml(item.name)}</div>
+      <div class="name">${escapeHtml(item.name)}</div>
+      <div class="buy-row">
         <div class="price-row">
           <span class="price">${yen(item.price)}</span>
           <span class="subtotal">${qty > 0 ? yen(sub) : "&nbsp;"}</span>
         </div>
-      </div>
-      <div class="qty-control">
-        <button type="button" class="qty-btn minus" data-i="${i}" aria-label="${escapeHtml(item.name)}を1つ減らす">−</button>
-        <span class="qty-val">${qty}</span>
-        <button type="button" class="qty-btn plus" data-i="${i}" aria-label="${escapeHtml(item.name)}を1つ増やす">＋</button>
+        <div class="qty-control">
+          <button type="button" class="qty-btn minus" data-i="${i}" aria-label="${escapeHtml(item.name)}を1つ減らす">−</button>
+          <span class="qty-val">${qty}</span>
+          <button type="button" class="qty-btn plus" data-i="${i}" aria-label="${escapeHtml(item.name)}を1つ増やす">＋</button>
+        </div>
       </div>
     `;
     listEl.appendChild(row);
@@ -129,7 +145,9 @@ function render() {
   pickedEl.innerHTML = picked.length
     ? picked.map(([it, q]) => `<li><span class="pn">${escapeHtml(it.name)}</span><span class="pq">× ${q}</span><span class="ps">${yen(it.price * q)}</span></li>`).join("")
     : `<li class="empty">まだ商品が選ばれていません</li>`;
-  if (keepFocus) listEl.querySelector(keepFocus).focus({ preventScroll: true });
+  tabs.setCounts(countsByGenre(genreKeys, qtys));
+  pickedMore.update();
+  if (keepFocus) listEl.querySelector(keepFocus)?.focus({ preventScroll: true });
 }
 
 // 見た目のための処理
@@ -139,7 +157,8 @@ const pickedToggle = document.getElementById("pickedToggle");
 pickedToggle.addEventListener("click", () => {
   const open = checkout.classList.toggle("open");
   pickedToggle.setAttribute("aria-expanded", open);
-  pickedToggle.textContent = "選んだ商品 " + (open ? "▼" : "▲");
+  pickedToggle.querySelector(".tg-b").textContent = open ? "を閉じる" : "を見る";
+  pickedToggle.querySelector(".tg-icon").textContent = open ? "▼" : "▲";
 });
 
 if (window.ResizeObserver) {
