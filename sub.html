@@ -52,13 +52,12 @@ main { padding-bottom: calc(var(--dock-h, 110px) + 16px); }
 </aside>
 
 <script type="module">
-import { genreOf, presentTabs, countsByGenre, isVisible, mountGenreTabs, watchPickedMore } from "./register-shared.js?v=4";
+import { readCatalog, displayOrder, tabsFor, countsByGenre, isVisible, mountGenreTabs, watchPickedMore } from "./register-shared.js?v=5";
 let data;
 try {
   const res = await fetch("./item.json", { cache: "no-store" });
   if (!res.ok) throw new Error("status " + res.status);
-  data = await res.json();
-  if (!Array.isArray(data)) throw new Error("item.json is not an array");
+  data = readCatalog(await res.json());
 } catch (err) {
   document.getElementById("list").textContent = "商品を読み込めませんでした。ページを読み込み直してください";
   throw err; // ここでモジュールの評価を打ち切る
@@ -69,16 +68,17 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => map[c]);
 }
 
-const items = data.filter(item => item && item.hidden !== true);
+const items = data.items.filter(item => item.hidden !== true);
 const qtys = new Array(items.length).fill(0);
 const listEl = document.getElementById("list");
 const totalEl = document.getElementById("total");
 const countEl = document.getElementById("countLabel");
 const pickedEl = document.getElementById("picked");
 
-const genreKeys = items.map(it => genreOf(it.name));
+const genreKeys = items.map(it => it.folder);
+const order = displayOrder(items, data.folders);   // 並べる順番だけ。商品の番号（記録に使う）は変えない
 let genre = "all";
-const tabs = mountGenreTabs(document.getElementById("genreBar"), presentTabs(genreKeys),
+const tabs = mountGenreTabs(document.getElementById("genreBar"), tabsFor(data.folders, items),
   key => { genre = key; tabs.select(key, true); render(); window.scrollTo(0, 0); });
 const pickedMore = watchPickedMore(pickedEl, document.getElementById("pickedMore"));
 
@@ -101,7 +101,8 @@ function focusedQtySelector() {
 function render() {
   const keepFocus = focusedQtySelector();
   listEl.innerHTML = "";
-  items.forEach((item, i) => {
+  order.forEach(i => {
+    const item = items[i];
     if (!isVisible(genreKeys, i, genre)) return;
     const qty = qtys[i];
     const sub = item.price * qty;

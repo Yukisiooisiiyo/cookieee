@@ -33,6 +33,65 @@ export function presentTabs(genreKeys) {
     });
 }
 
+// ---- フォルダ（管理画面で作るジャンル分け）----
+// item.json は2通りを読む。
+//   古い形：商品の配列だけ。ジャンルは商品名から決める
+//   新しい形：{ folders: [{ id, name }], items: [{ name, price, folder, hidden? }] }
+export const DEFAULT_FOLDERS = TAB_ORDER.filter(key => key !== ALL.key).map(key => {
+  const { label } = [OTHER, ...GENRE_RULES].find(g => g.key === key);
+  return { id: key, name: label };
+});
+
+export function readCatalog(raw) {
+  const legacy = Array.isArray(raw);
+  const rawItems = legacy ? raw : (raw && Array.isArray(raw.items) ? raw.items : null);
+  if (!rawItems) throw new Error("item.json has no items");
+  const folders = [];
+  const ids = new Set();
+  const source = !legacy && Array.isArray(raw.folders) ? raw.folders : DEFAULT_FOLDERS;
+  for (const f of source) {
+    if (!f || typeof f.id !== "string" || f.id === "" || f.id === ALL.key || ids.has(f.id)) continue;
+    if (typeof f.name !== "string" || f.name === "") continue;
+    folders.push({ id: f.id, name: f.name });
+    ids.add(f.id);
+  }
+  const items = rawItems.filter(Boolean).map(it => {
+    // フォルダが書かれていない・消えたフォルダを指している商品は、名前から決める
+    let folder = typeof it.folder === "string" && ids.has(it.folder) ? it.folder : genreOf(it.name);
+    if (!ids.has(folder)) {
+      folder = OTHER.key;
+      if (!ids.has(folder)) { folders.push({ id: OTHER.key, name: OTHER.label }); ids.add(folder); }
+    }
+    return { ...it, folder };
+  });
+  return { folders, items };
+}
+
+// 五十音順。ひらがなとカタカナは区別しない。先頭が漢字の名前は後ろにまとめる
+const toHiragana = s => normalize(s).replace(/[\u30A1-\u30F6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const startsWithKanji = s => /^\p{Script=Han}/u.test(normalize(s).trim());
+const kanaCollator = new Intl.Collator("ja");
+export function compareNames(a, b) {
+  const ka = startsWithKanji(a);
+  const kb = startsWithKanji(b);
+  if (ka !== kb) return ka ? 1 : -1;
+  return kanaCollator.compare(toHiragana(a), toHiragana(b)) || (a < b ? -1 : a > b ? 1 : 0);
+}
+
+// 画面に並べる順番（商品の番号の配列）。フォルダの順、その中は五十音順
+export function displayOrder(items, folders) {
+  const rank = new Map(folders.map((f, i) => [f.id, i]));
+  return items.map((_, i) => i).sort((x, y) =>
+    (rank.get(items[x].folder) ?? folders.length) - (rank.get(items[y].folder) ?? folders.length)
+    || compareNames(items[x].name, items[y].name) || x - y);
+}
+
+// 商品が1つ以上あるフォルダだけをタブにする（「すべて」はいつも出す）
+export function tabsFor(folders, items) {
+  const used = new Set(items.map(it => it.folder));
+  return [{ key: ALL.key, label: ALL.label }, ...folders.filter(f => used.has(f.id)).map(f => ({ key: f.id, label: f.name }))];
+}
+
 export function countsByGenre(genreKeys, qtys) {
   const counts = { all: 0 };
   genreKeys.forEach((key, i) => {

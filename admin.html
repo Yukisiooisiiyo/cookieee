@@ -2,95 +2,262 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>商品の管理</title>
 <style>
+:root {
+  --ink: #3b2517;
+  --ink-2: #6e4e3a;
+  --muted: #7a6253;
+  --accent: #765e4f;
+  --primary-top: #81695c;
+  --primary-bottom: #5e493c;
+  --ok: #1f6b35;
+  --err: #b0261c;
+}
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html { min-height: 100%; background: #fbe3d6; }
 body {
   touch-action: manipulation;
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
-  background-color: #d1dde4;
-  color: #3a2e1f;
   font-size: 16px;
-  padding-bottom: 160px;
+  color: var(--ink);
+  padding-bottom: calc(150px + env(safe-area-inset-bottom));
 }
-[hidden] { display: none !important; }
-header {
-  background: #1e2a38; color: #fff; position: sticky; top: 0; z-index: 5;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 0 4px; min-height: 52px;
+/* レジと同じ背景と、うすい寒色の膜 */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: #fbe3d6 url(bg.jpg) center / cover no-repeat;
 }
-header h1 { font-size: 17px; margin: 0; font-weight: 700; }
-.hlink {
-  display: inline-flex; align-items: center; min-height: 48px; padding: 0 10px;
-  font-size: 12px; color: #b9c4d0; text-decoration: none; background: none; border: none;
+body::after {
+  content: "";
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 100;
+  pointer-events: none;
+  background: rgba(96,140,255,.13);
 }
-header .spacer { min-width: 70px; }
-main { padding: 10px; }
-button { font-family: inherit; }
-.btn {
-  min-height: 48px; border: none; border-radius: 9px; padding: 0 18px;
-  font-size: 18px; font-weight: 700; background: #e8b04b; color: #fff;
+button, input { font-family: inherit; color: inherit; }
+button { cursor: pointer; }
+.glass {
+  background: rgba(255,255,255,.62);
+  border: 1px solid rgba(255,255,255,.8);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  backdrop-filter: blur(30px) saturate(1.4);
+  box-shadow: 0 8px 28px rgba(130,80,70,.14);
 }
-.btn:active { background: #d69c34; }
-.btn.sub { background: #f0dcb0; color: #7a5a1e; }
-.btn:disabled { background: #f2f2f2; color: #999; }
-.big { width: 100%; min-height: 56px; }
-.msg { font-size: 16px; margin: 12px 0; line-height: 1.6; }
-.msg.err { color: #c04040; }
-.msg.ok { color: #4a8a3a; }
-.note { font-size: 14px; color: #8a7a5f; margin: 6px 0 10px; }
-.small-note { font-size: 12px; color: #8a7a5f; }
-.card-box { background: #fff; border-radius: 9px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
-h2 { font-size: 20px; margin: 0 0 12px; }
-label { display: block; font-weight: 700; margin: 12px 0 6px; color: #8a7a5f; }
-input[type=text], input[type=password] {
-  width: 100%; height: 56px; font-size: 20px; padding: 0 12px; border-radius: 8px;
-  border: 1.5px solid #eee0c4; background: #fffdf7; color: #3a2e1f;
-}
-input:focus { outline: none; border-color: #e8b04b; }
-.field-err { color: #c04040; font-size: 16px; margin-top: 6px; min-height: 0; }
-.btn-row { display: flex; gap: 10px; margin-top: 18px; }
-.btn-row .btn { flex: 1; min-height: 56px; }
 
-.row {
-  background: #fff; border-radius: 9px; min-height: 72px; margin-bottom: 8px;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.06);
-  display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 10px 8px 4px;
 }
-.row.flash { background: #fff8e8; outline: 1.5px solid #f0cd82; }
-.row.off .edit-area { opacity: 0.55; }
-.edit-area {
-  flex: 1; min-width: 0; min-height: 60px; text-align: left; background: none; border: none; padding: 4px;
-  color: inherit;
+header h1 { margin: 0; font-size: 20px; font-weight: 800; }
+.hlink {
+  justify-self: start;
+  display: inline-flex; align-items: center;
+  min-height: 44px; padding: 0 10px;
+  border: 0; background: none;
+  font-size: 15px; font-weight: 700; color: var(--ink-2); text-decoration: none;
 }
-.edit-area .n { display: block; font-size: 18px; font-weight: 700; color: #3a2e1f; overflow-wrap: anywhere; }
-.edit-area .p { display: block; font-size: 16px; color: #c67c1e; }
-.edit-area .h { display: block; font-size: 12px; color: #a89877; }
-.mv { display: flex; gap: 6px; }
-.mv button {
-  width: 48px; height: 48px; border: none; border-radius: 9px; background: #f0dcb0; color: #7a5a1e;
-  font-size: 20px; font-weight: 700; padding: 0;
+#setupLink { justify-self: end; font-size: 12px; font-weight: 500; color: var(--muted); }
+
+main { max-width: 560px; margin: 0 auto; padding: 4px 14px 0; }
+.hint { margin: 2px 4px 14px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.msg { margin: 12px 4px; line-height: 1.6; }
+.msg.err, .field-err { color: var(--err); }
+.small-note { font-size: 12px; color: var(--muted); }
+#deviceNote { margin: 0 4px 10px; font-size: 14px; color: var(--muted); }
+
+.btn {
+  min-height: 52px; padding: 0 18px;
+  border: 0; border-radius: 999px;
+  background: linear-gradient(var(--primary-top), var(--primary-bottom));
+  color: #fff; font-size: 18px; font-weight: 700;
 }
-.mv button:disabled { opacity: 0.35; }
-.tg {
-  min-width: 110px; min-height: 48px; border: none; border-radius: 24px; font-size: 16px; font-weight: 700;
-  background: #4a8a3a; color: #fff;
+.btn.sub { background: rgba(255,255,255,.7); border: 1px solid rgba(201,162,132,.6); color: var(--ink); }
+.btn:disabled { background: rgba(110,78,58,.14); color: rgba(59,37,23,.4); }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.big { width: 100%; min-height: 56px; }
+.btn-row { display: flex; gap: 10px; margin-top: 16px; }
+.btn-row .btn { flex: 1 1 0; }
+.card-box { padding: 18px; border-radius: 24px; }
+h2 { margin: 0 0 10px; font-size: 20px; }
+label { display: block; margin: 12px 0 6px; font-size: 14px; font-weight: 700; color: var(--ink-2); }
+input[type=text], input[type=password] {
+  width: 100%; height: 52px; padding: 0 14px;
+  border: 0; border-radius: 14px;
+  background: rgba(110,78,58,.12);
+  font-size: 20px; font-weight: 700;
 }
-.tg[aria-pressed="false"] { background: #f2f2f2; color: #666; }
-.tg:disabled, .edit-area:disabled { opacity: 0.5; }
-#deviceNote { font-size: 14px; color: #8a7a5f; margin-bottom: 8px; }
+input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.field-err { min-height: 0; margin-top: 6px; font-size: 15px; }
+
+/* ---- フォルダの一覧 ---- */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 18px 14px;
+}
+@media (min-width: 480px) { .grid { grid-template-columns: repeat(4, minmax(0,1fr)); } }
+.folder, .prod {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.folder {
+  display: block; align-self: start; padding: 0; border: 0; background: none; text-align: center;
+  transition: transform .15s, opacity .15s;
+}
+.folder-icon {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  grid-template-rows: repeat(3, minmax(0,1fr));
+  gap: 8%;
+  aspect-ratio: 1;
+  padding: 12%;
+  border-radius: 28%;
+  transition: box-shadow .15s, background-color .15s;
+}
+.mini { min-width: 0; min-height: 0; border-radius: 26%; background: rgba(255,255,255,.92); box-shadow: 0 1px 3px rgba(130,80,70,.18); }
+.mini.off { background: rgba(255,255,255,.4); box-shadow: none; }
+.folder-name { display: block; margin-top: 6px; font-size: 15px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.folder-count { display: block; font-size: 13px; color: var(--ink-2); }
+.folder:active:not(.lifted) .folder-icon { background-color: rgba(255,255,255,.8); }
+.folder.new .folder-icon {
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,.28);
+  border: 2px dashed rgba(110,78,58,.45);
+  box-shadow: none;
+  font-size: 36px; font-weight: 300; color: var(--ink-2);
+}
+.folder.drop-target { transform: scale(1.08); }
+.folder.drop-target .folder-icon { background-color: rgba(255,255,255,.95); box-shadow: 0 0 0 4px var(--accent), 0 12px 30px rgba(130,80,70,.3); }
+.folder.landed .folder-icon { animation: landed .7s; }
+@keyframes landed { 0% { box-shadow: 0 0 0 6px var(--accent); } 100% { box-shadow: 0 0 0 0 rgba(118,94,79,0); } }
+.lifted { opacity: .25; }
+.dragging-now .folder, .dragging-now .prod { transition: none; }
+
+/* ---- 開いたフォルダ ---- */
+.overlay {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  padding: 12vh 14px;
+  background: rgba(60,40,40,.28);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.overlay.away { visibility: hidden; pointer-events: none; }   /* 商品を外へ運んでいる間（消さずに隠す） */
+.overlay.sheet { align-items: flex-end; padding: 0 8px calc(8px + env(safe-area-inset-bottom)); z-index: 60; }
+.folder-panel {
+  display: flex; flex-direction: column;
+  width: 100%; max-width: 520px; max-height: 100%;
+  padding: 14px;
+  border-radius: 32px;
+  animation: pop .18s ease-out;
+}
+@keyframes pop { from { transform: scale(.92); opacity: 0; } }
+#folderTitle {
+  align-self: center;
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 14px; margin-bottom: 6px;
+  border: 0; border-radius: 999px; background: none;
+  font-size: 22px; font-weight: 800;
+}
+#folderTitle small { font-size: 12px; font-weight: 500; color: var(--muted); }
+#folderItems {
+  display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px;
+  overflow: auto; -webkit-overflow-scrolling: touch;
+  padding: 4px;
+}
+.prod {
+  display: flex; flex-direction: column; justify-content: space-between;
+  min-height: 84px; padding: 10px 12px;
+  border: 2px solid rgba(255,255,255,.8); border-radius: 20px;
+  background: rgba(255,255,255,.66);
+  text-align: left;
+  transition: transform .15s, opacity .15s;
+}
+.prod-name { font-size: 16px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.prod-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; }
+.prod-price { font-size: 15px; font-weight: 700; color: var(--ink-2); }
+.prod-off { padding: 1px 8px; border-radius: 999px; background: rgba(110,78,58,.16); font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.prod.off .prod-name, .prod.off .prod-price { opacity: .5; }
+.prod.add {
+  align-items: center; justify-content: center;
+  border: 2px dashed rgba(110,78,58,.45); background: rgba(255,255,255,.28);
+  font-size: 15px; font-weight: 700; color: var(--ink-2);
+}
+.prod.add b { font-size: 30px; font-weight: 300; line-height: 1; }
+.folder-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+#folderDelete { min-height: 44px; padding: 0 12px; border: 0; background: none; font-size: 15px; font-weight: 700; color: var(--err); }
+#folderClose { margin-left: auto; min-width: 120px; }
+
+.ghost {
+  position: fixed; left: 0; top: 0; z-index: 80;
+  margin: 0; pointer-events: none;
+  opacity: .95;
+  filter: drop-shadow(0 14px 22px rgba(90,50,40,.35));
+  will-change: transform;
+}
+
+/* ---- 入力の小窓 ---- */
+.sheet-panel {
+  width: 100%; max-width: 520px;
+  padding: 18px;
+  border-radius: 28px;
+  background: rgba(255,255,255,.9);
+  animation: rise .2s ease-out;
+}
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; min-height: 44px; }
+.switch-row span { font-weight: 700; }
+.switch { position: relative; width: 56px; height: 34px; flex: none; }
+.switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.switch i { position: absolute; inset: 0; border-radius: 999px; background: rgba(110,78,58,.25); transition: background-color .15s; pointer-events: none; }
+.switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); transition: transform .15s; }
+.switch input:checked + i { background: #34a853; }
+.switch input:checked + i::after { transform: translateX(22px); }
+.switch input:focus-visible + i { outline: 3px solid var(--accent); outline-offset: 2px; }
+#itemDelete { margin-top: 10px; min-height: 44px; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 700; color: var(--err); }
+
+/* ---- 保存の帯と知らせ ---- */
 .footer {
-  position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1.5px solid #eee0c4;
-  padding: 8px 14px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 12px rgba(0,0,0,0.06);
+  position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 20;
+  max-width: 544px; margin: 0 auto;
+  padding: 10px 14px 12px;
+  border-radius: 28px;
 }
-#status { font-size: 16px; min-height: 24px; margin-bottom: 6px; }
-#status.err { color: #c04040; }
-#status.ok { color: #4a8a3a; }
-#saveBtn { width: 100%; height: 60px; font-size: 20px; font-weight: 700; }
-#reloadBtn { margin: 4px 0 6px; }
+#status { min-height: 22px; margin-bottom: 6px; font-size: 15px; font-weight: 700; color: var(--ink-2); }
+#status.err { color: var(--err); }
+#status.ok { color: var(--ok); }
+#saveBtn { width: 100%; min-height: 56px; font-size: 19px; }
+#reloadBtn { margin: 2px 0 6px; }
+.toast {
+  position: fixed; left: 8px; right: 8px; bottom: calc(142px + env(safe-area-inset-bottom)); z-index: 30;
+  max-width: 544px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.95);
+  box-shadow: 0 8px 24px rgba(130,80,70,.2);
+  font-size: 15px; font-weight: 700;
+}
+.toast button { flex: none; min-height: 40px; padding: 0 14px; border: 1px solid rgba(201,162,132,.6); border-radius: 999px; background: #fff; font-size: 15px; font-weight: 700; }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: #fffaf5; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
 </style>
 </head>
 <body ontouchstart="">
@@ -98,13 +265,13 @@ input:focus { outline: none; border-color: #e8b04b; }
 <header>
   <a class="hlink" href="index.html">← レジへ</a>
   <h1>商品の管理</h1>
-  <span class="spacer" style="text-align:right"><button type="button" class="hlink" id="setupLink">初期設定</button></span>
+  <button type="button" class="hlink" id="setupLink">初期設定</button>
 </header>
 
 <main>
   <section id="vLoading" hidden><p class="msg">読み込んでいます…</p></section>
 
-  <section id="vSetup" hidden class="card-box">
+  <section id="vSetup" hidden class="card-box glass">
     <h2>初期設定（息子が設定します）</h2>
     <label for="tokenInput">GitHub トークン（cookieee の Contents: 読み書き権限）</label>
     <input type="password" id="tokenInput" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -116,26 +283,10 @@ input:focus { outline: none; border-color: #e8b04b; }
     </div>
   </section>
 
-  <section id="vList" hidden>
+  <section id="vHome" hidden>
     <div id="deviceNote" hidden>この端末では設定を記憶できませんでした。このページを開いている間だけ使えます</div>
-    <div id="rows"></div>
-    <button type="button" class="btn big" id="addBtn">＋ 商品を追加</button>
-  </section>
-
-  <section id="vForm" hidden class="card-box">
-    <form id="itemForm" novalidate>
-      <h2 id="formTitle">商品を追加</h2>
-      <label for="nameInput">商品名</label>
-      <input type="text" id="nameInput" enterkeyhint="next">
-      <div class="field-err" id="nameErr"></div>
-      <label for="priceInput">値段（円）</label>
-      <input type="text" id="priceInput" inputmode="numeric" enterkeyhint="done">
-      <div class="field-err" id="priceErr"></div>
-      <div class="btn-row">
-        <button type="button" class="btn sub" id="formCancel">やめる</button>
-        <button type="submit" class="btn" id="formSubmit">追加する</button>
-      </div>
-    </form>
+    <p class="hint">フォルダをひらくと、商品を足したり直したりできます。<br>長押しすると、つまんで動かせます。</p>
+    <div class="grid" id="folderGrid"></div>
   </section>
 
   <section id="vError" hidden>
@@ -145,29 +296,87 @@ input:focus { outline: none; border-color: #e8b04b; }
   </section>
 </main>
 
-<div class="footer" id="footer" hidden>
+<!-- 開いたフォルダ -->
+<div class="overlay" id="folderOverlay" hidden>
+  <div class="folder-panel glass" id="folderPanel" role="dialog" aria-modal="true" aria-labelledby="folderTitleText">
+    <button type="button" id="folderTitle"><span id="folderTitleText"></span><small>名前を変える</small></button>
+    <div id="folderItems"></div>
+    <div class="folder-foot">
+      <button type="button" id="folderDelete" hidden>このフォルダを消す</button>
+      <button type="button" class="btn sub" id="folderClose">とじる</button>
+    </div>
+  </div>
+</div>
+
+<!-- 商品を足す・直す -->
+<div class="overlay sheet" id="itemSheet" hidden>
+  <form class="sheet-panel" id="itemForm" novalidate role="dialog" aria-modal="true" aria-labelledby="formTitle">
+    <h2 id="formTitle">商品を追加</h2>
+    <label for="nameInput">商品名</label>
+    <input type="text" id="nameInput" enterkeyhint="next">
+    <div class="field-err" id="nameErr"></div>
+    <label for="priceInput">値段（円）</label>
+    <input type="text" id="priceInput" inputmode="numeric" enterkeyhint="done">
+    <div class="field-err" id="priceErr"></div>
+    <div class="switch-row" id="restRow">
+      <span id="restLabel">お休みにする（レジに出さない）</span>
+      <span class="switch"><input type="checkbox" id="restInput" role="switch" aria-labelledby="restLabel"><i></i></span>
+    </div>
+    <button type="button" id="itemDelete">この商品を消す</button>
+    <div class="btn-row">
+      <button type="button" class="btn sub" id="formCancel">やめる</button>
+      <button type="submit" class="btn" id="formSubmit">追加する</button>
+    </div>
+  </form>
+</div>
+
+<!-- フォルダの名前 -->
+<div class="overlay sheet" id="nameSheet" hidden>
+  <form class="sheet-panel" id="folderForm" novalidate role="dialog" aria-modal="true" aria-labelledby="folderFormTitle">
+    <h2 id="folderFormTitle">新しいフォルダ</h2>
+    <label for="folderNameInput">フォルダの名前</label>
+    <input type="text" id="folderNameInput" enterkeyhint="done">
+    <div class="field-err" id="folderNameErr"></div>
+    <div class="btn-row">
+      <button type="button" class="btn sub" id="folderFormCancel">やめる</button>
+      <button type="submit" class="btn" id="folderFormSubmit">つくる</button>
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+  <span id="toastText"></span>
+  <button type="button" id="undoBtn">元に戻す</button>
+</div>
+
+<div class="footer glass" id="footer" hidden>
   <div id="status" aria-live="polite"></div>
-  <button type="button" class="btn" id="reloadBtn" hidden>読み込み直す</button>
+  <button type="button" class="btn sub" id="reloadBtn" hidden>読み込み直す</button>
   <div class="small-note" id="reloadNote" hidden>読み込み直すと、いまの変更は消えます</div>
   <button type="button" class="btn" id="saveBtn" disabled>保存する</button>
 </div>
 
 <script type="module">
 import {
-  normalizeItems, moveItem, toggleHidden, validateItemInput, addItem, updateItem, isDirty,
+  normalizeCatalog, toggleHidden, validateItemInput, addItem, updateItem, removeItem, moveItemToFolder,
+  validateFolderName, addFolder, renameFolder, removeFolder, moveFolder, itemsInFolder, isDirty,
   base64ToUtf8, isValidTokenFormat, buildGetRequest, buildPutRequest, classifyStatus
-} from "./admin-logic.js";
+} from "./admin-logic.js?v=2";
 
 const TOKEN_KEY = "cookieee.adminToken";
-const state = { originalItems: null, items: null, sha: null, saving: false, token: null, tokenPersisted: true };
+const state = { original: null, cat: null, sha: null, saving: false, token: null, tokenPersisted: true };
 const $ = (id) => document.getElementById(id);
-const views = ["vLoading", "vSetup", "vList", "vForm", "vError"];
+const views = ["vLoading", "vSetup", "vHome", "vError"];
 let currentView = "vLoading";
-let prevView = "vList";
-let editingIndex = -1;
-let flashIndex = -1;
-let flashTimer = null;
+let prevView = "vHome";
+let openFolderId = null;     // 開いているフォルダ
+let editingIndex = -1;       // 直している商品（-1 は追加）
+let editingFolderId = null;  // 名前を変えているフォルダ（null は新しく作る）
 let loadErrKind = "other";
+let suppressClickUntil = 0;  // つまんで動かした直後のタップ扱いを無視する
+
+const yen = (n) => "¥" + n.toLocaleString("ja-JP");
+const folderById = (id) => state.cat.folders.find((f) => f.id === id);
 
 function loadToken() {
   try { return (localStorage.getItem(TOKEN_KEY) || "").trim(); } catch (e) { return ""; }
@@ -179,9 +388,10 @@ function saveToken(t) {
 function show(name) {
   currentView = name;
   views.forEach((v) => { $(v).hidden = v !== name; });
-  $("setupLink").hidden = name === "vSetup" || name === "vForm";
-  $("footer").hidden = name !== "vList";
-  if (name === "vList") { render(); updateSaveButton(); }
+  $("setupLink").hidden = name === "vSetup";
+  $("footer").hidden = name !== "vHome";
+  if (name !== "vHome") { closeFolder(); hideToast(); }
+  if (name === "vHome") { render(); }
 }
 
 function setStatus(text, kind) {
@@ -195,92 +405,372 @@ function setStatus(text, kind) {
 
 function updateSaveButton() {
   const btn = $("saveBtn");
-  btn.disabled = state.saving || !state.items || !isDirty(state.originalItems, state.items);
+  const dirty = !!state.cat && isDirty(state.original, state.cat);
+  btn.disabled = state.saving || !dirty;
   btn.textContent = state.saving ? "保存しています…" : "保存する";
   $("reloadBtn").disabled = state.saving;
+  if (dirty && !state.saving && $("status").textContent === "") setStatus("まだ保存していません。下の「保存する」を押してください");
+  if (!dirty && $("status").textContent.startsWith("まだ保存")) setStatus("");
 }
 
-function changed(newItems, flash) {
-  state.items = newItems;
-  flashIndex = flash ?? -1;
-  setStatus("");
+// ---- 変更と「元に戻す」 ----
+let toastTimer = 0;
+let undoCat = null;
+function hideToast() { clearTimeout(toastTimer); $("toast").hidden = true; undoCat = null; }
+function changed(newCat, undoText) {
+  const before = state.cat;
+  state.cat = newCat;
+  if ($("status").className !== "") setStatus("");
   render();
+  if (undoText) {
+    undoCat = before;
+    $("toastText").textContent = undoText;
+    $("toast").hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 6000);
+  } else hideToast();
+}
+$("undoBtn").addEventListener("click", () => {
+  if (!undoCat || state.saving) return;
+  state.cat = undoCat;
+  hideToast();
+  render();
+});
+
+// ---- 描く ----
+function render() {
+  $("deviceNote").hidden = state.tokenPersisted;
+  if (!state.cat) return;
+  renderHome();
+  if (openFolderId && !folderById(openFolderId)) openFolderId = null;
+  renderFolder();
   updateSaveButton();
-  if (flashIndex >= 0) {
-    const el = $("rows").children[flashIndex];
-    if (el) el.scrollIntoView({ block: "nearest" });
-    clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => {
-      flashIndex = -1;
-      const e2 = $("rows").children[0] && $("rows").querySelector(".flash");
-      if (e2) e2.classList.remove("flash");
-    }, 1000);
+}
+
+function renderHome() {
+  const grid = $("folderGrid");
+  grid.textContent = "";
+  state.cat.folders.forEach((f, i) => {
+    const rows = itemsInFolder(state.cat, f.id);
+    const tile = document.createElement("button");
+    tile.type = "button"; tile.className = "folder"; tile.dataset.id = f.id; tile.style.order = i;
+    tile.disabled = state.saving;
+    const icon = document.createElement("span"); icon.className = "folder-icon glass";
+    rows.slice(0, 9).forEach(({ it }) => {
+      const m = document.createElement("span"); m.className = "mini" + (it.hidden === true ? " off" : "");
+      icon.appendChild(m);
+    });
+    const name = document.createElement("span"); name.className = "folder-name"; name.textContent = f.name;
+    const count = document.createElement("span"); count.className = "folder-count";
+    count.textContent = rows.length ? rows.length + "品" : "からっぽ";
+    tile.append(icon, name, count);
+    grid.appendChild(tile);
+  });
+  const add = document.createElement("button");
+  add.type = "button"; add.className = "folder new"; add.id = "newFolderBtn"; add.style.order = 9999;
+  add.disabled = state.saving;
+  add.innerHTML = '<span class="folder-icon">＋</span><span class="folder-name">新しいフォルダ</span>';
+  grid.appendChild(add);
+}
+
+function renderFolder() {
+  const overlay = $("folderOverlay");
+  if (!openFolderId) { overlay.hidden = true; return; }
+  const f = folderById(openFolderId);
+  const rows = itemsInFolder(state.cat, f.id);
+  $("folderTitleText").textContent = f.name;
+  const box = $("folderItems");
+  box.textContent = "";
+  rows.forEach(({ it, index }) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "prod" + (it.hidden === true ? " off" : ""); b.dataset.index = index;
+    b.disabled = state.saving;
+    const n = document.createElement("span"); n.className = "prod-name"; n.textContent = it.name;
+    const meta = document.createElement("span"); meta.className = "prod-meta";
+    const p = document.createElement("span"); p.className = "prod-price"; p.textContent = yen(it.price);
+    meta.appendChild(p);
+    if (it.hidden === true) {
+      const off = document.createElement("span"); off.className = "prod-off"; off.textContent = "お休み中";
+      meta.appendChild(off);
+    }
+    b.append(n, meta);
+    box.appendChild(b);
+  });
+  const add = document.createElement("button");
+  add.type = "button"; add.className = "prod add"; add.id = "addItemBtn"; add.disabled = state.saving;
+  add.innerHTML = "<b>＋</b>商品を追加";
+  box.appendChild(add);
+  $("folderDelete").hidden = rows.length > 0;
+  overlay.classList.remove("away");
+  overlay.hidden = false;
+}
+
+function openFolder(id) { openFolderId = id; renderFolder(); }
+function closeFolder() { openFolderId = null; $("folderOverlay").hidden = true; }
+
+$("folderGrid").addEventListener("click", (e) => {
+  if (Date.now() < suppressClickUntil || state.saving) return;
+  const tile = e.target.closest(".folder");
+  if (!tile) return;
+  if (tile.classList.contains("new")) openNameSheet(null);
+  else openFolder(tile.dataset.id);
+});
+$("folderItems").addEventListener("click", (e) => {
+  if (Date.now() < suppressClickUntil || state.saving) return;
+  const b = e.target.closest(".prod");
+  if (!b) return;
+  openItemSheet(b.classList.contains("add") ? -1 : +b.dataset.index);
+});
+$("folderClose").addEventListener("click", closeFolder);
+$("folderOverlay").addEventListener("click", (e) => {
+  if (e.target === $("folderOverlay") && Date.now() >= suppressClickUntil) closeFolder();   // 外側をタップで閉じる
+});
+$("folderTitle").addEventListener("click", () => { if (!state.saving) openNameSheet(openFolderId); });
+$("folderDelete").addEventListener("click", () => {
+  const f = folderById(openFolderId);
+  if (!f || state.saving) return;
+  closeFolder();
+  changed(removeFolder(state.cat, f.id), `「${f.name}」を消しました`);
+});
+
+// ---- 商品を足す・直す ----
+function openItemSheet(index) {
+  editingIndex = index;
+  const editing = index >= 0;
+  const it = editing ? state.cat.items[index] : null;
+  $("formTitle").textContent = editing ? "商品をなおす" : `「${folderById(openFolderId).name}」に商品を追加`;
+  $("formSubmit").textContent = editing ? "なおす" : "追加する";
+  $("nameInput").value = editing ? it.name : "";
+  $("priceInput").value = editing ? String(it.price) : "";
+  $("restInput").checked = editing && it.hidden === true;
+  $("restRow").hidden = !editing;
+  $("itemDelete").hidden = !editing;
+  $("nameErr").textContent = ""; $("priceErr").textContent = "";
+  $("itemSheet").hidden = false;
+  if (!editing) $("nameInput").focus();
+}
+function closeItemSheet() { $("itemSheet").hidden = true; }
+$("formCancel").addEventListener("click", closeItemSheet);
+$("itemSheet").addEventListener("click", (e) => { if (e.target === $("itemSheet")) closeItemSheet(); });
+
+$("itemForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  $("nameErr").textContent = ""; $("priceErr").textContent = "";
+  const r = validateItemInput({ name: $("nameInput").value, price: $("priceInput").value }, state.cat.items, editingIndex);
+  if (!r.ok) {
+    $(r.field === "name" ? "nameErr" : "priceErr").textContent = r.message;
+    $(r.field === "name" ? "nameInput" : "priceInput").focus();
+    return;
+  }
+  let cat;
+  if (editingIndex >= 0) {
+    cat = updateItem(state.cat, editingIndex, r.value);
+    if ((cat.items[editingIndex].hidden === true) !== $("restInput").checked) cat = toggleHidden(cat, editingIndex);
+  } else {
+    cat = addItem(state.cat, r.value, openFolderId);
+  }
+  closeItemSheet();
+  changed(cat);
+});
+$("itemDelete").addEventListener("click", () => {
+  const it = state.cat.items[editingIndex];
+  if (!it) return;
+  if (!confirm(`「${it.name}」を消しますか？\n（少しの間だけ出さないなら「お休みにする」が安心です）`)) return;
+  closeItemSheet();
+  changed(removeItem(state.cat, editingIndex), `「${it.name}」を消しました`);
+});
+
+// ---- フォルダの名前 ----
+function openNameSheet(id) {
+  editingFolderId = id;
+  $("folderFormTitle").textContent = id ? "フォルダの名前を変える" : "新しいフォルダ";
+  $("folderFormSubmit").textContent = id ? "変える" : "つくる";
+  $("folderNameInput").value = id ? folderById(id).name : "";
+  $("folderNameErr").textContent = "";
+  $("nameSheet").hidden = false;
+  $("folderNameInput").focus();
+}
+function closeNameSheet() { $("nameSheet").hidden = true; }
+$("folderFormCancel").addEventListener("click", closeNameSheet);
+$("nameSheet").addEventListener("click", (e) => { if (e.target === $("nameSheet")) closeNameSheet(); });
+$("folderForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const r = validateFolderName($("folderNameInput").value, state.cat.folders, editingFolderId);
+  if (!r.ok) { $("folderNameErr").textContent = r.message; $("folderNameInput").focus(); return; }
+  closeNameSheet();
+  if (editingFolderId) changed(renameFolder(state.cat, editingFolderId, r.value));
+  else {
+    const made = addFolder(state.cat, r.value);
+    openFolderId = made.id;            // 作ったらそのまま開いて、＋で商品を足せるようにする
+    changed(made.catalog);
+  }
+});
+
+// ---- 長押しでつまんで動かす ----
+// 商品：開いたフォルダの外へ運ぶとフォルダが閉じ、別のフォルダの上で離すと移る
+// フォルダ：ほかのフォルダの上へ運ぶと順番が入れ替わる（レジのタブの順番になる）
+const LONG_PRESS_MS = 350;
+let press = null;   // 押し始め（長押し待ち）
+let drag = null;    // つまんでいる最中
+let pressTimer = 0;
+
+function cancelPress() { clearTimeout(pressTimer); press = null; }
+
+document.addEventListener("pointerdown", (e) => {
+  if (drag || state.saving || currentView !== "vHome") return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  if (!$("itemSheet").hidden || !$("nameSheet").hidden) return;
+  const tile = e.target.closest(".prod:not(.add), .folder:not(.new)");
+  if (!tile) return;
+  cancelPress();
+  press = { tile, x: e.clientX, y: e.clientY, kind: tile.classList.contains("prod") ? "item" : "folder" };
+  pressTimer = setTimeout(startDrag, LONG_PRESS_MS);
+});
+
+function startDrag() {
+  if (!press) return;
+  const { tile, kind } = press;
+  const rect = tile.getBoundingClientRect();
+  const ghost = tile.cloneNode(true);
+  ghost.removeAttribute("id");
+  ghost.classList.add("ghost");
+  ghost.style.width = rect.width + "px";
+  ghost.style.height = rect.height + "px";
+  ghost.style.order = "";
+  document.body.appendChild(ghost);
+  drag = {
+    kind, tile, ghost,
+    dx: press.x - rect.left, dy: press.y - rect.top,
+    x: press.x, y: press.y,
+    target: null,
+    fromFolder: kind === "item" ? openFolderId : null,
+    index: kind === "item" ? +tile.dataset.index : -1,
+    order: kind === "folder" ? state.cat.folders.map((f) => f.id) : null,
+    id: kind === "folder" ? tile.dataset.id : null,
+    raf: 0,
+  };
+  press = null;
+  tile.classList.add("lifted");
+  document.body.classList.add("dragging-now");
+  hideToast();
+  try { navigator.vibrate && navigator.vibrate(10); } catch (e) { /* 対応していない端末は何もしない */ }
+  placeGhost();
+  drag.raf = requestAnimationFrame(edgeScroll);
+}
+
+function placeGhost() {
+  drag.ghost.style.transform = `translate(${drag.x - drag.dx}px, ${drag.y - drag.dy}px) scale(1.06)`;
+}
+
+// 画面の上下の端に近づけたら、一覧を少しずつ送る
+function edgeScroll() {
+  if (!drag) return;
+  const edge = 70;
+  if (drag.y < edge) scrollBy(0, -10);
+  else if (drag.y > innerHeight - edge) scrollBy(0, 10);
+  drag.raf = requestAnimationFrame(edgeScroll);
+}
+
+function folderTileAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  return el ? el.closest("#folderGrid .folder:not(.new)") : null;
+}
+
+function setTarget(tile) {
+  if (drag.target === tile) return;
+  if (drag.target) drag.target.classList.remove("drop-target");
+  drag.target = tile;
+  if (tile) tile.classList.add("drop-target");
+}
+
+function dragMove() {
+  placeGhost();
+  if (drag.kind === "item") {
+    const overlay = $("folderOverlay");
+    if (!overlay.classList.contains("away")) {
+      const r = $("folderPanel").getBoundingClientRect();
+      const inside = drag.x >= r.left && drag.x <= r.right && drag.y >= r.top && drag.y <= r.bottom;
+      if (inside) return;
+      overlay.classList.add("away");   // 外へ出たのでフォルダを閉じる（つまんだ札は消さずに隠すだけ）
+    }
+    const tile = folderTileAt(drag.x, drag.y);
+    setTarget(tile && tile.dataset.id !== drag.fromFolder ? tile : null);
+  } else {
+    const tile = folderTileAt(drag.x, drag.y);
+    if (!tile || tile === drag.tile) return;
+    const from = drag.order.indexOf(drag.id);
+    const to = drag.order.indexOf(tile.dataset.id);
+    drag.order.splice(from, 1);
+    drag.order.splice(to, 0, drag.id);
+    $("folderGrid").querySelectorAll(".folder:not(.new)").forEach((t) => { t.style.order = drag.order.indexOf(t.dataset.id); });
   }
 }
 
-function render() {
-  $("deviceNote").hidden = state.tokenPersisted;
-  const rows = $("rows");
-  rows.textContent = "";
-  if (!state.items) return;
-  const n = state.items.length;
-  state.items.forEach((it, i) => {
-    const hiddenItem = it.hidden === true;
-    const row = document.createElement("div");
-    row.className = "row" + (hiddenItem ? " off" : "") + (i === flashIndex ? " flash" : "");
+addEventListener("pointermove", (e) => {
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancelPress();   // 動いたらスクロール扱い
+  if (!drag) return;
+  drag.x = e.clientX; drag.y = e.clientY;
+  dragMove();
+});
 
-    const edit = document.createElement("button");
-    edit.type = "button"; edit.className = "edit-area"; edit.disabled = state.saving;
-    const nm = document.createElement("span"); nm.className = "n"; nm.textContent = it.name;
-    const pr = document.createElement("span"); pr.className = "p"; pr.textContent = "¥" + it.price.toLocaleString("ja-JP");
-    const hint = document.createElement("span"); hint.className = "h"; hint.textContent = "タップでなおす";
-    edit.append(nm, pr, hint);
-    edit.addEventListener("click", () => openForm(i));
+function endDrag(commit) {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  cancelAnimationFrame(d.raf);
+  d.ghost.remove();
+  d.tile.classList.remove("lifted");
+  if (d.target) d.target.classList.remove("drop-target");
+  document.body.classList.remove("dragging-now");
+  suppressClickUntil = Date.now() + 450;
 
-    const mv = document.createElement("div"); mv.className = "mv";
-    const up = document.createElement("button");
-    up.type = "button"; up.textContent = "↑"; up.setAttribute("aria-label", "上へ");
-    up.disabled = state.saving || i === 0;
-    up.addEventListener("click", () => changed(moveItem(state.items, i, -1), i - 1));
-    const down = document.createElement("button");
-    down.type = "button"; down.textContent = "↓"; down.setAttribute("aria-label", "下へ");
-    down.disabled = state.saving || i === n - 1;
-    down.addEventListener("click", () => changed(moveItem(state.items, i, 1), i + 1));
-    mv.append(up, down);
-
-    const tg = document.createElement("button");
-    tg.type = "button"; tg.className = "tg"; tg.disabled = state.saving;
-    tg.setAttribute("aria-pressed", String(!hiddenItem));
-    tg.textContent = hiddenItem ? "お休み中" : "表示中";
-    tg.addEventListener("click", () => changed(toggleHidden(state.items, i), i));
-
-    row.append(edit, mv, tg);
-    rows.appendChild(row);
-  });
-  $("addBtn").disabled = state.saving;
+  if (d.kind === "item") {
+    const targetId = commit && d.target ? d.target.dataset.id : null;
+    if (targetId) {
+      const it = state.cat.items[d.index];
+      openFolderId = null;
+      changed(moveItemToFolder(state.cat, d.index, targetId), `「${it.name}」を「${folderById(targetId).name}」に移しました`);
+      const landed = $("folderGrid").querySelector(`.folder[data-id="${CSS.escape(targetId)}"]`);
+      if (landed) { landed.classList.add("landed"); setTimeout(() => landed.classList.remove("landed"), 800); }
+    } else {
+      renderFolder();   // どこにも入れなかったら、元のフォルダを開いた状態に戻す
+    }
+  } else {
+    const from = state.cat.folders.findIndex((f) => f.id === d.id);
+    const to = d.order.indexOf(d.id);
+    if (commit && from !== to) changed(moveFolder(state.cat, from, to), `「${folderById(d.id).name}」の順番を変えました`);
+    else renderHome();
+  }
 }
+addEventListener("pointerup", () => { cancelPress(); endDrag(true); });
+addEventListener("pointercancel", () => { cancelPress(); endDrag(false); });
+// つまんでいる間は、画面のスクロールや長押しメニューを止める
+document.addEventListener("touchmove", (e) => { if (drag) e.preventDefault(); }, { passive: false });
+document.addEventListener("contextmenu", (e) => { if (drag || press || e.target.closest(".prod, .folder")) e.preventDefault(); });
+document.addEventListener("selectstart", (e) => { if (drag) e.preventDefault(); });
 
 // ---- 読み込み ----
-async function fetchItems(token) {
+async function fetchCatalog(token) {
   const { url, options } = buildGetRequest(token);
   const res = await fetch(url, options);
   if (!res.ok) { const e = new Error("status " + res.status); e.status = res.status; throw e; }
   const json = await res.json();
-  return { items: normalizeItems(JSON.parse(base64ToUtf8(json.content))), sha: json.sha };
+  return { cat: normalizeCatalog(JSON.parse(base64ToUtf8(json.content))), sha: json.sha };
 }
 
 function applyLoaded(r) {
-  state.originalItems = r.items;
-  state.items = r.items;
+  state.original = r.cat;
+  state.cat = r.cat;
   state.sha = r.sha;
+  openFolderId = null;
 }
 
 async function loadAll() {
   show("vLoading");
   try {
-    applyLoaded(await fetchItems(state.token));
+    applyLoaded(await fetchCatalog(state.token));
     setStatus("");
-    show("vList");
+    show("vHome");
   } catch (e) {
     loadErrKind = e && e.status ? classifyStatus(e.status) : "other";
     const auth = loadErrKind === "auth";
@@ -319,12 +809,12 @@ $("setupSave").addEventListener("click", async () => {
   btn.disabled = true;
   msg.className = "msg"; msg.textContent = "確認しています…";
   try {
-    const r = await fetchItems(token);
+    const r = await fetchCatalog(token);
     state.tokenPersisted = saveToken(token);
     state.token = token;
-    if (state.items === null) applyLoaded(r);
+    if (state.cat === null) applyLoaded(r);
     $("tokenInput").value = "";
-    show("vList");
+    show("vHome");
   } catch (e) {
     msg.className = "msg err";
     if (e && e.status && classifyStatus(e.status) === "auth") {
@@ -337,56 +827,20 @@ $("setupSave").addEventListener("click", async () => {
   }
 });
 
-// ---- 追加・編集フォーム ----
-function openForm(index) {
-  editingIndex = index;
-  const editing = index >= 0;
-  $("formTitle").textContent = editing ? "商品をなおす" : "商品を追加";
-  $("formSubmit").textContent = editing ? "なおす" : "追加する";
-  $("nameInput").value = editing ? state.items[index].name : "";
-  $("priceInput").value = editing ? String(state.items[index].price) : "";
-  $("nameErr").textContent = ""; $("priceErr").textContent = "";
-  show("vForm");
-  $("nameInput").focus();
-}
-$("addBtn").addEventListener("click", () => openForm(-1));
-$("formCancel").addEventListener("click", () => show("vList"));
-
-$("itemForm").addEventListener("submit", (ev) => {
-  ev.preventDefault();
-  $("nameErr").textContent = ""; $("priceErr").textContent = "";
-  const r = validateItemInput({ name: $("nameInput").value, price: $("priceInput").value }, state.items, editingIndex);
-  if (!r.ok) {
-    $(r.field === "name" ? "nameErr" : "priceErr").textContent = r.message;
-    $(r.field === "name" ? "nameInput" : "priceInput").focus();
-    return;
-  }
-  let idx;
-  if (editingIndex >= 0) {
-    idx = editingIndex;
-    changed(updateItem(state.items, idx, r.value), idx);
-  } else {
-    idx = state.items.length;
-    changed(addItem(state.items, r.value), idx);
-  }
-  show("vList");
-  const el = $("rows").children[idx];
-  if (el) el.scrollIntoView({ block: "nearest" });
-});
-
 // ---- 保存 ----
 $("saveBtn").addEventListener("click", async () => {
-  if (state.saving || !isDirty(state.originalItems, state.items)) return;
+  if (state.saving || !isDirty(state.original, state.cat)) return;
   state.saving = true;
+  hideToast();
   setStatus("");
-  render(); updateSaveButton();
+  render();
   try {
-    const { url, options } = buildPutRequest(state.token, state.items, state.sha);
+    const { url, options } = buildPutRequest(state.token, state.cat, state.sha);
     const res = await fetch(url, options);
     if (res.status === 200 || res.status === 201) {
       const json = await res.json();
       state.sha = json.content.sha;
-      state.originalItems = state.items;
+      state.original = state.cat;
       setStatus("保存しました。レジには1分ほどで反映されます", "ok");
     } else {
       const kind = classifyStatus(res.status);
@@ -398,7 +852,7 @@ $("saveBtn").addEventListener("click", async () => {
     setStatus("保存できませんでした。インターネットにつながっているか確かめて、もう一度『保存する』を押してください", "err");
   } finally {
     state.saving = false;
-    render(); updateSaveButton();
+    render();
   }
 });
 
@@ -406,9 +860,9 @@ $("reloadBtn").addEventListener("click", async () => {
   if (state.saving) return;
   $("reloadBtn").disabled = true;
   try {
-    applyLoaded(await fetchItems(state.token));
+    applyLoaded(await fetchCatalog(state.token));
     setStatus("");
-    render(); updateSaveButton();
+    render();
   } catch (e) {
     setStatus("読み込めませんでした。インターネットにつながっているか確かめて、もう一度おしてください", "err");
     $("reloadBtn").hidden = false; $("reloadNote").hidden = false;
@@ -418,7 +872,7 @@ $("reloadBtn").addEventListener("click", async () => {
 });
 
 window.addEventListener("beforeunload", (e) => {
-  if (state.items && isDirty(state.originalItems, state.items)) { e.preventDefault(); e.returnValue = ""; }
+  if (state.cat && isDirty(state.original, state.cat)) { e.preventDefault(); e.returnValue = ""; }
 });
 
 // ---- 起動 ----

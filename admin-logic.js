@@ -1,4 +1,5 @@
 // 商品管理画面の純粋ロジック（DOM・fetch・localStorage には触れない）
+import { readCatalog, compareNames } from "./register-shared.js?v=5";
 
 export const API_URL = "https://api.github.com/repos/Yukisiooisiiyo/cookieee/contents/item.json";
 export const COMMIT_MESSAGE = "管理画面から商品を更新";
@@ -9,31 +10,32 @@ export function normalizeItems(raw) {
     if (!it || typeof it.name !== "string" || it.name === "") throw new Error("invalid name");
     if (typeof it.price !== "number" || !Number.isFinite(it.price)) throw new Error("invalid price");
     const out = { name: it.name, price: it.price };
+    if (typeof it.folder === "string" && it.folder !== "") out.folder = it.folder;
     if (it.hidden === true) out.hidden = true;
     return out;
   });
 }
 
-export function moveItem(items, index, delta) {
-  const copy = items.slice();
-  const to = index + delta;
-  if (!Number.isInteger(index) || index < 0 || index >= copy.length || to < 0 || to >= copy.length) {
-    return copy;
-  }
-  const [it] = copy.splice(index, 1);
-  copy.splice(to, 0, it);
-  return copy;
+// item.json（古い形＝配列だけ／新しい形＝フォルダつき）を { folders, items } にそろえる。
+// どの商品にも必ずフォルダが入った状態で返す
+export function normalizeCatalog(raw) {
+  const legacy = Array.isArray(raw);
+  if (!legacy && !(raw && Array.isArray(raw.items))) throw new Error("not a catalog");
+  const items = normalizeItems(legacy ? raw : raw.items);
+  return readCatalog(legacy ? items : { folders: raw.folders, items });
 }
 
-export function toggleHidden(items, index) {
-  return items.map((it, i) => {
+const withItems = (cat, items) => ({ folders: cat.folders, items });
+
+export function toggleHidden(cat, index) {
+  return withItems(cat, cat.items.map((it, i) => {
     if (i !== index) return it;
     if (it.hidden === true) {
       const { hidden, ...rest } = it;
       return rest;
     }
     return { ...it, hidden: true };
-  });
+  }));
 }
 
 export function normalizeDigits(str) {
@@ -65,27 +67,81 @@ export function validateItemInput({ name, price }, items, editingIndex = -1) {
   return { ok: true, value: { name: n, price: num } };
 }
 
-export function addItem(items, value) {
-  return [...items, { name: value.name, price: value.price }];
+export function addItem(cat, value, folderId) {
+  return withItems(cat, [...cat.items, { name: value.name, price: value.price, folder: folderId }]);
 }
 
-export function updateItem(items, index, value) {
-  return items.map((it, i) => (i === index ? { ...it, name: value.name, price: value.price } : it));
+export function updateItem(cat, index, value) {
+  return withItems(cat, cat.items.map((it, i) => (i === index ? { ...it, name: value.name, price: value.price } : it)));
 }
 
-export function serializeItems(items) {
-  if (items.length === 0) return "[]\n";
-  const lines = items.map((it, i) => {
-    let s = `  { "name": ${JSON.stringify(it.name)}, "price": ${JSON.stringify(it.price)}`;
+export function removeItem(cat, index) {
+  return withItems(cat, cat.items.filter((_, i) => i !== index));
+}
+
+export function moveItemToFolder(cat, index, folderId) {
+  if (!cat.folders.some((f) => f.id === folderId)) return cat;
+  return withItems(cat, cat.items.map((it, i) => (i === index ? { ...it, folder: folderId } : it)));
+}
+
+// ---- フォルダ ----
+export function validateFolderName(name, folders, editingId = null) {
+  const n = String(name ?? "").trim();
+  if (n === "") return { ok: false, message: "フォルダの名前を入れてください" };
+  if (n.length > 12) return { ok: false, message: "名前は12文字までにしてください" };
+  const key = n.normalize("NFKC");
+  if (key === "すべて") return { ok: false, message: "「すべて」は使えません。別の名前にしてください" };
+  if (folders.some((f) => f.id !== editingId && f.name.trim().normalize("NFKC") === key)) {
+    return { ok: false, message: "同じ名前のフォルダがもうあります" };
+  }
+  return { ok: true, value: n };
+}
+
+export function addFolder(cat, name) {
+  const used = new Set(cat.folders.map((f) => f.id));
+  let n = 1;
+  while (used.has("f" + n)) n++;
+  const id = "f" + n;
+  return { catalog: { folders: [...cat.folders, { id, name }], items: cat.items }, id };
+}
+
+export function renameFolder(cat, id, name) {
+  return { folders: cat.folders.map((f) => (f.id === id ? { ...f, name } : f)), items: cat.items };
+}
+
+// 中に商品があるフォルダは消さない（商品ごと消える事故を防ぐ）
+export function removeFolder(cat, id) {
+  if (cat.items.some((it) => it.folder === id)) return cat;
+  return { folders: cat.folders.filter((f) => f.id !== id), items: cat.items };
+}
+
+export function moveFolder(cat, from, to) {
+  const folders = cat.folders.slice();
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= folders.length) return cat;
+  const [f] = folders.splice(from, 1);
+  folders.splice(Math.max(0, Math.min(folders.length, to)), 0, f);
+  return { folders, items: cat.items };
+}
+
+export function itemsInFolder(cat, id) {
+  return cat.items.map((it, index) => ({ it, index })).filter((x) => x.it.folder === id)
+    .sort((a, b) => compareNames(a.it.name, b.it.name) || a.index - b.index);
+}
+
+export function serializeCatalog(cat) {
+  const line = (obj) => "    " + obj;
+  const folders = cat.folders.map((f) => line(`{ "id": ${JSON.stringify(f.id)}, "name": ${JSON.stringify(f.name)} }`));
+  const items = cat.items.map((it) => {
+    let s = `{ "name": ${JSON.stringify(it.name)}, "price": ${JSON.stringify(it.price)}, "folder": ${JSON.stringify(it.folder)}`;
     if (it.hidden === true) s += ', "hidden": true';
-    s += " }";
-    return s + (i < items.length - 1 ? "," : "");
+    return line(s + " }");
   });
-  return "[\n" + lines.join("\n") + "\n]\n";
+  const block = (lines) => (lines.length ? "[\n" + lines.join(",\n") + "\n  ]" : "[]");
+  return `{\n  "folders": ${block(folders)},\n  "items": ${block(items)}\n}\n`;
 }
 
-export function isDirty(originalItems, items) {
-  return serializeItems(originalItems) !== serializeItems(items);
+export function isDirty(original, current) {
+  return serializeCatalog(original) !== serializeCatalog(current);
 }
 
 export function utf8ToBase64(str) {
@@ -121,7 +177,7 @@ export function buildGetRequest(token) {
   return { url: API_URL, options: { method: "GET", cache: "no-store", headers: baseHeaders(token) } };
 }
 
-export function buildPutRequest(token, items, sha) {
+export function buildPutRequest(token, catalog, sha) {
   return {
     url: API_URL,
     options: {
@@ -129,7 +185,7 @@ export function buildPutRequest(token, items, sha) {
       headers: { ...baseHeaders(token), "Content-Type": "application/json" },
       body: JSON.stringify({
         message: COMMIT_MESSAGE,
-        content: utf8ToBase64(serializeItems(items)),
+        content: utf8ToBase64(serializeCatalog(catalog)),
         sha,
       }),
     },
