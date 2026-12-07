@@ -103,10 +103,11 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid 
 /* ---- フォルダの一覧 ---- */
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0,1fr));
-  gap: 18px 14px;
+  /* iPhoneのホーム画面と同じくらいの大きさ（390px幅で4列） */
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  gap: 20px 22px;
+  padding: 0 4px;
 }
-@media (min-width: 480px) { .grid { grid-template-columns: repeat(4, minmax(0,1fr)); } }
 .folder, .prod {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -120,28 +121,60 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid 
   display: grid;
   grid-template-columns: repeat(3, minmax(0,1fr));
   grid-template-rows: repeat(3, minmax(0,1fr));
-  gap: 8%;
+  gap: 7%;
   aspect-ratio: 1;
-  padding: 12%;
-  border-radius: 28%;
+  padding: 13%;
+  border-radius: 27%;
   transition: box-shadow .15s, background-color .15s;
 }
-.mini { min-width: 0; min-height: 0; border-radius: 26%; background: rgba(255,255,255,.92); box-shadow: 0 1px 3px rgba(130,80,70,.18); }
-.mini.off { background: rgba(255,255,255,.4); box-shadow: none; }
-.folder-name { display: block; margin-top: 6px; font-size: 15px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
-.folder-count { display: block; font-size: 13px; color: var(--ink-2); }
-.folder:active:not(.lifted) .folder-icon { background-color: rgba(255,255,255,.8); }
+/* 液体ガラス：うすく透ける地、ふちの光、左上のつや、右下の照り返し */
+.liquid {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(255,255,255,.42), rgba(255,255,255,.14) 55%, rgba(255,255,255,.26));
+  border: 1px solid rgba(255,255,255,.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.9) brightness(1.06);
+  backdrop-filter: blur(16px) saturate(1.9) brightness(1.06);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255,255,255,.95),
+    inset 1.5px 0 1px rgba(255,255,255,.45),
+    inset 0 -1.5px 1px rgba(255,255,255,.35),
+    inset 0 0 14px rgba(255,255,255,.28),
+    0 10px 22px rgba(90,50,70,.2),
+    0 2px 5px rgba(90,50,70,.12);
+}
+.liquid::before, .liquid::after { content: ""; position: absolute; pointer-events: none; border-radius: inherit; }
+.liquid::before {
+  top: 0; left: 0; right: 0; height: 55%;
+  background: radial-gradient(120% 90% at 22% 0%, rgba(255,255,255,.55), rgba(255,255,255,0) 62%);
+}
+.liquid::after {
+  right: 0; bottom: 0; width: 70%; height: 45%;
+  background: radial-gradient(100% 100% at 100% 100%, rgba(255,255,255,.3), rgba(255,255,255,0) 70%);
+}
+.mini {
+  position: relative; z-index: 1;
+  min-width: 0; min-height: 0; border-radius: 26%;
+  background: linear-gradient(rgba(255,255,255,.98), rgba(255,255,255,.8));
+  box-shadow: 0 1px 2px rgba(90,50,70,.22), inset 0 .5px 0 #fff;
+}
+.mini.off { background: rgba(255,255,255,.38); box-shadow: none; }
+.folder-name {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  margin-top: 6px; font-size: 12px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere;
+}
+.folder-count { display: block; font-size: 11px; color: var(--ink-2); }
+.folder:active:not(.lifted) .folder-icon { filter: brightness(1.08); }
 .folder.new .folder-icon {
   display: flex; align-items: center; justify-content: center;
-  background: rgba(255,255,255,.28);
-  border: 2px dashed rgba(110,78,58,.45);
-  box-shadow: none;
-  font-size: 36px; font-weight: 300; color: var(--ink-2);
+  background: rgba(255,255,255,.2);
+  border: 1.5px dashed rgba(110,78,58,.5);
+  font-size: 30px; font-weight: 300; color: var(--ink-2);
 }
 .folder.drop-target { transform: scale(1.08); }
-.folder.drop-target .folder-icon { background-color: rgba(255,255,255,.95); box-shadow: 0 0 0 4px var(--accent), 0 12px 30px rgba(130,80,70,.3); }
+.folder.drop-target .folder-icon { filter: brightness(1.12); box-shadow: 0 0 0 3px var(--accent), 0 12px 30px rgba(130,80,70,.3); }
 .folder.landed .folder-icon { animation: landed .7s; }
-@keyframes landed { 0% { box-shadow: 0 0 0 6px var(--accent); } 100% { box-shadow: 0 0 0 0 rgba(118,94,79,0); } }
+@keyframes landed { 0% { box-shadow: 0 0 0 5px var(--accent); } }
 .lifted { opacity: .25; }
 .dragging-now .folder, .dragging-now .prod { transition: none; }
 
@@ -166,9 +199,14 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid 
   display: flex; flex-direction: column;
   width: 100%; max-width: 520px; max-height: 100%;
   padding: 14px;
-  border-radius: 32px;
+  border-radius: 36px;
+  background: linear-gradient(135deg, rgba(255,255,255,.5), rgba(255,255,255,.3) 55%, rgba(255,255,255,.4));
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
   animation: pop .18s ease-out;
 }
+.folder-panel.liquid::before { height: 30%; }
+.folder-panel > * { position: relative; z-index: 1; }
 @keyframes pop { from { transform: scale(.92); opacity: 0; } }
 #folderTitle {
   align-self: center;
@@ -306,7 +344,7 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid 
 
 <!-- 開いたフォルダ -->
 <div class="overlay" id="folderOverlay" hidden>
-  <div class="folder-panel glass" id="folderPanel" role="dialog" aria-modal="true" aria-labelledby="folderTitleText">
+  <div class="folder-panel liquid" id="folderPanel" role="dialog" aria-modal="true" aria-labelledby="folderTitleText">
     <button type="button" id="folderTitle"><span id="folderTitleText"></span><small>名前を変える</small></button>
     <div id="folderItems"></div>
     <div class="folder-foot">
@@ -463,7 +501,7 @@ function renderHome() {
     const tile = document.createElement("button");
     tile.type = "button"; tile.className = "folder"; tile.dataset.id = f.id; tile.style.order = i;
     tile.disabled = state.saving;
-    const icon = document.createElement("span"); icon.className = "folder-icon glass";
+    const icon = document.createElement("span"); icon.className = "folder-icon liquid";
     rows.slice(0, 9).forEach(({ it }) => {
       const m = document.createElement("span"); m.className = "mini" + (it.hidden === true ? " off" : "");
       icon.appendChild(m);
