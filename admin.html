@@ -155,7 +155,13 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid 
   backdrop-filter: blur(10px);
 }
 .overlay.away { visibility: hidden; pointer-events: none; }   /* 商品を外へ運んでいる間（消さずに隠す） */
-.overlay.sheet { align-items: flex-end; padding: 0 8px calc(8px + env(safe-area-inset-bottom)); z-index: 60; }
+/* 入力の小窓は画面の上側に出す（下に出すとキーボードに隠れる）。見えている範囲に合わせて置く */
+.overlay.sheet {
+  align-items: flex-start;
+  top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%);
+  padding: max(12px, env(safe-area-inset-top)) 8px 8px;
+  z-index: 60;
+}
 .folder-panel {
   display: flex; flex-direction: column;
   width: 100%; max-width: 520px; max-height: 100%;
@@ -214,9 +220,11 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid 
   padding: 18px;
   border-radius: 28px;
   background: rgba(255,255,255,.9);
+  max-height: 100%;
+  overflow: auto; -webkit-overflow-scrolling: touch;
   animation: rise .2s ease-out;
 }
-@keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+@keyframes rise { from { transform: translateY(-16px); opacity: 0; } }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; min-height: 44px; }
 .switch-row span { font-weight: 700; }
 .switch { position: relative; width: 56px; height: 34px; flex: none; }
@@ -748,6 +756,17 @@ addEventListener("pointercancel", () => { cancelPress(); endDrag(false); });
 document.addEventListener("touchmove", (e) => { if (drag) e.preventDefault(); }, { passive: false });
 document.addEventListener("contextmenu", (e) => { if (drag || press || e.target.closest(".prod, .folder")) e.preventDefault(); });
 document.addEventListener("selectstart", (e) => { if (drag) e.preventDefault(); });
+
+// キーボードが出ても入力の小窓が隠れないよう、いま見えている範囲を覚えておく
+const vv = window.visualViewport;
+function fitSheets() {
+  const root = document.documentElement;
+  root.style.setProperty("--vv-top", (vv ? vv.offsetTop : 0) + "px");
+  root.style.setProperty("--vv-h", (vv ? vv.height : innerHeight) + "px");
+}
+if (vv) { vv.addEventListener("resize", fitSheets); vv.addEventListener("scroll", fitSheets); }
+addEventListener("resize", fitSheets);
+fitSheets();
 
 // ---- 読み込み ----
 async function fetchCatalog(token) {
