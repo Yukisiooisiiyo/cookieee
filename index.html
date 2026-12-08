@@ -7,7 +7,7 @@
 
 <title>クッキー屋さん レジ</title>
 
-<link rel="stylesheet" href="register.css?v=11">
+<link rel="stylesheet" href="register.css?v=12">
 <style>
 .admin-link {
     display: flex;
@@ -61,6 +61,7 @@
           <span id="total">¥0</span>
         </div>
         <div id="countLabel">点数: 0点</div>
+        <button type="button" id="pendingNote" class="pending-note" hidden></button>
       </div>
       <button type="button" id="pickedToggle" class="gbtn" aria-expanded="false" aria-controls="picked"><span class="tg-text"><span class="tg-a">選んだ商品</span><span class="tg-b">を見る</span></span><span class="tg-icon" aria-hidden="true">▲</span></button>
     </div>
@@ -79,11 +80,26 @@
 
   <div class="actions">
     <button type="button" id="resetBtn" class="reset-btn">全部リセット</button>
-    <button type="button" class="gbtn primary" id="save">売上を記録する</button>
+    <button type="button" class="gbtn primary" id="save">売上に足す</button>
   </div>
 </aside>
 
+<div id="sales" class="sales" role="dialog" aria-modal="true" aria-labelledby="salesTitle" hidden>
+  <div class="sales-panel glass">
+    <h2 id="salesTitle">売上</h2>
+    <p id="salesPay" class="sales-pay" hidden></p>
+    <p id="salesNote" class="sales-note" hidden></p>
+    <div id="salesList" class="sales-list"></div>
+    <p id="salesStatus" class="sales-status" role="status" aria-live="polite"></p>
+    <div class="sales-actions">
+      <button type="button" id="salesBack" class="reset-btn">戻る</button>
+      <button type="button" id="salesConfirm" class="gbtn primary">確定する</button>
+    </div>
+  </div>
+</div>
+
 <script type="module">
+import { PENDING_KEY, emptyPending, normalizeBase, cartToDelta, parsePending, serializePending, hasPending, addDelta, buildTarget, salesRows } from "./sales-logic.js?v=1";
 import { readCatalog, displayOrder, tabsFor, countsByGenre, isVisible, mountGenreTabs, watchPickedMore } from "./register-shared.js?v=5";
 let data;
 try {
@@ -127,22 +143,6 @@ async function saveUriage(combined) {
   return json;
 }
 
-// ▼▼▼ DEBUG
-const DEBUG = true;
-
-function debugSetButtonText(text) {
-  if (!DEBUG) return;
-  document.getElementById("save").textContent = text;
-}
-
-function debugAlertError(err) {
-  if (!DEBUG) {
-    console.error(err);
-    return;
-  }
-  alert("売上を記録できませんでした。通信を確かめて、もう一度「売上を記録する」を押してください。\n（詳しい内容: " + err.message + "）");
-}
-// ▲▲▲ DEBUG ここまで ▲▲▲
 
 const items = data.items.filter(item => item.hidden !== true);
 const qtys = new Array(items.length).fill(0);
@@ -259,50 +259,176 @@ function render() {
 }
 
 
-async function doSave() {
-  const uriagekosuu = await loadUriage();
-  const combined = items.map((item, i) => ({
-    name: item.name,
-    qty: qtys[i] + (uriagekosuu.find(u => u.name === item.name)?.qty || 0),
-    amount: item.price * (qtys[i] + (uriagekosuu.find(u => u.name === item.name)?.qty || 0))
-  }));
+// ---- 売上の画面 ----
+// 「売上に足す」で開く。累計に今回の分を「15 +3」の形で見せ、「確定する」でGASに保存する。
+// 保存できなかった会計は端末に退避し、次の会計のときに「15 +3 +2」とまとめて保存する。
+// 送るのは「足す数」ではなく「この累計にする」という数字なので、何回押しても二重にならない（sales-logic.js）
+const salesEl = document.getElementById("sales");
+const salesList = document.getElementById("salesList");
+const salesStatus = document.getElementById("salesStatus");
+const salesNote = document.getElementById("salesNote");
+const salesPay = document.getElementById("salesPay");
+const salesBack = document.getElementById("salesBack");
+const salesConfirm = document.getElementById("salesConfirm");
+const pendingNote = document.getElementById("pendingNote");
+const displayNames = order.map(i => items[i].name);
 
-  const extra = uriagekosuu.filter(
-    u => !items.some(item => item.name === u.name)
-  );
-  combined.push(...extra.map(u => ({ name: u.name, qty: u.qty, amount: u.amount })));
-
-  const jsoncombined = JSON.stringify(combined, null, "  ");
-  console.log(jsoncombined);
-
-  await saveUriage(combined);
+function readPending() {
+  try { return parsePending(localStorage.getItem(PENDING_KEY)); } catch (e) { return emptyPending(); }
+}
+let pendingKept = true;   // 端末に退避できているか（できない端末では、ページを開いている間だけ覚える）
+function writePending(p) {
+  try {
+    if (hasPending(p)) localStorage.setItem(PENDING_KEY, serializePending(p));
+    else localStorage.removeItem(PENDING_KEY);
+    pendingKept = true;
+  } catch (e) { pendingKept = false; }
 }
 
-let restoreTimer;
-document.getElementById("save").addEventListener("click", async () => {
-  const saveBtn = document.getElementById("save");
-  if (saveBtn.disabled) return;
-  clearTimeout(restoreTimer);
-  saveBtn.disabled = true;
-  const originalText = "売上を記録する";
+const sales = { pending: readPending(), base: null, cart: [], state: "idle", busy: false };
 
-  debugSetButtonText("記録中…");
+function showPendingNote() {
+  const n = sales.pending.deltas.length;
+  pendingNote.hidden = n === 0;
+  pendingNote.textContent = `まだ保存できていない売上 ${n}件`;
+}
 
+function setSalesStatus(text, kind) {
+  salesStatus.textContent = text || "";
+  salesStatus.className = "sales-status" + (kind ? " " + kind : "");
+}
+
+function renderSales() {
+  const rows = salesRows(displayNames, sales.base, sales.pending.deltas, sales.cart);
+  const adding = rows.filter(r => r.adds.length);
+  const rest = rows.filter(r => !r.adds.length);
+  salesList.textContent = "";
+  const section = (title, list) => {
+    if (!list.length) return;
+    const h3 = document.createElement("h3"); h3.textContent = title;
+    salesList.appendChild(h3);
+    for (const r of list) {
+      const row = document.createElement("div"); row.className = "sales-row" + (r.adds.length ? " adding" : "");
+      const name = document.createElement("span"); name.className = "s-name"; name.textContent = r.name;
+      const num = document.createElement("span"); num.className = "s-num";
+      const b = document.createElement("span"); b.className = "s-base"; b.textContent = r.base === null ? "？" : r.base;
+      num.appendChild(b);
+      for (const q of r.adds) {
+        const a = document.createElement("span"); a.className = "s-add"; a.textContent = "+" + q;
+        num.appendChild(a);
+      }
+      row.append(name, num);
+      salesList.appendChild(row);
+    }
+  };
+  section("今回足す分", adding);
+  section(adding.length ? "そのほかの累計" : "これまでの累計", rest);
+  if (!rows.length) {
+    const p = document.createElement("p"); p.className = "sales-empty";
+    p.textContent = sales.base ? "まだ売上はありません" : "";
+    salesList.appendChild(p);
+  }
+
+  const stored = sales.pending.deltas.length;
+  salesNote.hidden = !(stored && sales.state === "idle");
+  salesNote.textContent = sales.cart.length
+    ? `前に保存できなかった会計が ${stored}件あります。今回の分とまとめて保存します。`
+    : `保存できていない会計が ${stored}件あります。「確定する」で保存します。`;
+
+  const canSend = sales.cart.length > 0 || stored > 0;
+  salesBack.hidden = sales.state === "saved";
+  salesBack.textContent = sales.state === "failed" ? "レジに戻る" : "戻る";
+  salesBack.disabled = sales.busy;
+  salesConfirm.disabled = sales.busy || (sales.state !== "saved" && !canSend);
+  salesConfirm.textContent = sales.busy ? "保存しています…"
+    : sales.state === "saved" ? "レジに戻る"
+    : sales.state === "failed" ? "もう一度保存する"
+    : "確定する";
+}
+
+async function openSales() {
+  closeToast();
+  sales.pending = readPending();
+  sales.cart = cartToDelta(items, qtys);
+  sales.state = "idle";
+  sales.busy = false;
+  sales.base = sales.pending.base;
+  // お釣りは確定するとレジ側から消えるので、ここに写しておく
+  const total = items.reduce((s, it, i) => s + it.price * qtys[i], 0);
+  const cash = Number(cashInput.value);
+  salesPay.hidden = !(cashInput.value !== "" && total > 0 && cash >= total);
+  salesPay.textContent = `お預かり ${yen(cash)}　お釣り ${yen(cash - total)}`;
+  salesEl.hidden = false;
+  document.documentElement.classList.add("sales-open");
+  setSalesStatus("");
+  renderSales();
+  salesConfirm.focus({ preventScroll: true });
+  if (sales.base !== null) return;       // 未保存の分があるときは、退避した土台を使う（読み直さない）
+  setSalesStatus("累計を読み込んでいます…");
   try {
-    await doSave();
-    debugSetButtonText("記録しました ✓");
-  } catch (err) {
-    debugAlertError(err);
-    debugSetButtonText(originalText);
-    return;
-  } finally {
-    saveBtn.disabled = false;
+    const base = normalizeBase(await loadUriage());
+    if (sales.base !== null) return;     // 読み込みの間に確定が進んだ
+    sales.base = base;
+    if (sales.state === "idle") setSalesStatus("");
+  } catch (e) {
+    if (sales.state === "idle") setSalesStatus("いまの累計を読み込めませんでした。確定はできます（つながったときに保存します）", "warn");
   }
+  renderSales();
+}
 
-  if (DEBUG) {
-    restoreTimer = setTimeout(() => { saveBtn.textContent = originalText; }, 1500);
+function closeSales() {
+  salesEl.hidden = true;
+  document.documentElement.classList.remove("sales-open");
+  showPendingNote();
+}
+
+async function confirmSales() {
+  if (sales.busy) return;
+  if (sales.state === "saved") { closeSales(); return; }
+  sales.busy = true;
+  // 1) 今回の会計を端末に退避して、レジを空にする（同じ会計を2回足さないため）
+  if (sales.cart.length) {
+    sales.pending = addDelta(sales.pending, sales.cart, sales.base);
+    writePending(sales.pending);
+    sales.cart = [];
+    for (let i = 0; i < qtys.length; i++) qtys[i] = 0;
+    cashInput.value = "";
+    render();
   }
-});
+  setSalesStatus("");
+  renderSales();
+  try {
+    // 2) 土台がまだ無ければ、ここで読んで退避する。以後は保存が通るまで読み直さない
+    if (sales.pending.base === null) {
+      sales.pending = { base: normalizeBase(await loadUriage()), deltas: sales.pending.deltas };
+      writePending(sales.pending);
+      sales.base = sales.pending.base;
+    }
+    // 3) 「この累計にする」を送る
+    const target = buildTarget(items, sales.pending.base, sales.pending.deltas);
+    await saveUriage(target);
+    sales.base = normalizeBase(target);
+    sales.pending = emptyPending();
+    writePending(sales.pending);
+    sales.state = "saved";
+    setSalesStatus("保存しました ✓", "ok");
+  } catch (err) {
+    console.error(err);
+    sales.state = "failed";
+    setSalesStatus("保存できませんでした。もう一度押すか、レジに戻って次の会計のときにまとめて保存できます。"
+      + (pendingKept ? "（足した分はこの端末に残してあります）" : "（この端末では残せないので、ページを閉じる前に保存してください）"), "err");
+  } finally {
+    sales.busy = false;
+    renderSales();
+    showPendingNote();
+  }
+}
+
+document.getElementById("save").addEventListener("click", openSales);
+pendingNote.addEventListener("click", openSales);
+salesBack.addEventListener("click", () => { if (!sales.busy) closeSales(); });
+salesConfirm.addEventListener("click", confirmSales);
+showPendingNote();
 
 // 全部リセットと「元に戻す」
 const toast = document.getElementById("toast");
@@ -404,7 +530,7 @@ for (const zone of [sheetGrab, sheetHead]) {
   zone.addEventListener("click", e => {
     if (!sheetPhone.matches) return;
     if (Date.now() - sheetSwipedAt < 400) return;          // 引き出した直後のタップ扱いは無視
-    if (e.target.closest("#pickedToggle")) return;         // 「選んだ商品を見る」は今までどおり
+    if (e.target.closest("#pickedToggle, #pendingNote")) return;         // 「選んだ商品を見る」は今までどおり
     setSheet(!sheetIsOpen());
   });
 }

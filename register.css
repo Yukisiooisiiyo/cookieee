@@ -330,6 +330,61 @@ main { min-width: 0; padding-bottom: calc(var(--dock-h, 230px) + 32px); }
   mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
 }
 .picked-title { display: none; }
+
+/* ---- 未保存の知らせ（会計欄の合計の下） ---- */
+.pending-note {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 3px 10px;
+  border: 1px solid rgba(176,38,28,.35);
+  border-radius: 999px;
+  background: rgba(255,255,255,.7);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: #b0261c;
+  cursor: pointer;
+}
+
+/* ---- 売上の画面 ---- */
+.sales {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 60;
+  display: flex; align-items: stretch; justify-content: center;
+  padding: max(10px, env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom));
+  background: rgba(60,40,40,.28);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+html.sales-open { overflow: hidden; }
+.sales-panel {
+  display: flex; flex-direction: column;
+  width: 100%; max-width: 560px;
+  padding: 16px 16px 14px;
+  border-radius: 28px;
+  background: rgba(255,255,255,.86);
+}
+.sales-panel h2 { margin: 0 0 6px; font-size: 22px; font-weight: 800; color: var(--ink); }
+.sales-pay { margin: 0 0 8px; padding: 8px 12px; border-radius: 14px; background: rgba(110,78,58,.1); font-size: 17px; font-weight: 800; color: var(--ink); }
+.sales-note { margin: 0 0 8px; font-size: 14px; font-weight: 700; line-height: 1.5; color: #b0261c; }
+.sales-list { flex: 1 1 0; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 0 4px; }
+.sales-list h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 8px 0 4px; background: rgba(255,255,255,.92); font-size: 13px; font-weight: 700; color: var(--muted); }
+.sales-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 2px; border-bottom: 1px solid rgba(110,78,58,.12); }
+.sales-row .s-name { flex: 1 1 0; min-width: 0; font-size: 16px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.sales-row .s-num { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.s-base { font-size: 18px; font-weight: 700; color: var(--ink-2); }
+.s-add { margin-left: 8px; font-size: 20px; font-weight: 800; color: var(--ok, #1f6b35); }
+.sales-row.adding .s-name { font-weight: 800; }
+.sales-row.adding .s-base { color: var(--ink); }
+.sales-empty { margin: 16px 2px; color: var(--muted); }
+.sales-status { min-height: 22px; margin: 10px 0 0; font-size: 15px; font-weight: 700; line-height: 1.5; color: var(--ink-2); }
+.sales-status.ok { color: #1f6b35; font-size: 18px; }
+.sales-status.err { color: #b0261c; }
+.sales-status.warn { color: #8a5a00; }
+.sales-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.sales-actions .reset-btn { flex: 0 0 auto; min-width: 104px; }
+.sales-actions .gbtn.primary { flex: 1 1 0; min-height: 56px; }
+.sales-actions .gbtn.primary:disabled { background: rgba(110,78,58,.14); color: rgba(59,37,23,.4); box-shadow: none; }
 .sheet-grab { display: none; }
 .picked-more {
   margin: 0;
