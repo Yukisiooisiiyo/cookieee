@@ -36,6 +36,6 @@
     { "name": "ジンジャークッキー(10枚)", "price": 480, "folder": "baked" },
     { "name": "ココアサブレ", "price": 230, "folder": "baked" },
     { "name": "マフィンオレオクリーム", "price": 480, "folder": "muffin" },
-    { "name": "シナモンロール", "price": 190, "folder": "other" }
+    { "name": "シナモンロール", "price": 190, "folder": "scone" }
   ]
 }
