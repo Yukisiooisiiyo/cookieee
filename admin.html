@@ -244,6 +244,46 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid 
 #folderDelete { min-height: 44px; padding: 0 12px; border: 0; background: none; font-size: 15px; font-weight: 700; color: var(--err); }
 #folderClose { margin-left: auto; min-width: 120px; }
 
+/* ---- 日付ごとの売上 ---- */
+.sales-entry {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; min-height: 56px; margin: 2px 0 14px; padding: 0 20px;
+  border-radius: 999px;
+  font-size: 18px; font-weight: 800; color: var(--ink); text-align: left;
+}
+.sales-entry > * { position: relative; z-index: 1; }
+.sales-entry small { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.sales-entry:active { filter: brightness(1.08); }
+.sales-title { align-self: center; margin: 4px 0 8px; font-size: 22px; font-weight: 800; }
+.sales-msg { margin: 0 4px 8px; font-size: 15px; font-weight: 700; line-height: 1.5; color: var(--ink-2); }
+.sales-msg:empty { display: none; }
+.sales-msg.err { color: var(--err); }
+.sales-view { display: flex; flex-direction: column; gap: 8px; overflow: auto; -webkit-overflow-scrolling: touch; padding: 4px; }
+.day-btn {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 56px; padding: 0 16px;
+  border: 2px solid rgba(255,255,255,.8); border-radius: 18px;
+  background: rgba(255,255,255,.66);
+  font-size: 18px; font-weight: 700; text-align: left;
+}
+.day-btn::after { content: "›"; font-size: 24px; font-weight: 400; color: var(--ink-2); }
+.day-btn:active { background: rgba(255,255,255,.9); }
+.sale-row {
+  display: grid; grid-template-columns: minmax(0,1fr) auto 5.2em; align-items: baseline; gap: 10px;
+  padding: 10px 14px; border-radius: 14px; background: rgba(255,255,255,.66);
+  font-variant-numeric: tabular-nums;
+}
+.sale-row .n { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.sale-row .q { font-size: 17px; font-weight: 800; white-space: nowrap; }
+.sale-row .a { font-size: 15px; font-weight: 700; color: var(--ink-2); text-align: right; white-space: nowrap; }
+.sales-total {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  margin: 10px 4px 0; padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.9);
+  font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.sales-total b { font-size: 24px; }
+#salesViewClose { margin-left: auto; min-width: 120px; }
+
 .ghost {
   position: fixed; left: 0; top: 0; z-index: 80;
   margin: 0; pointer-events: none;
@@ -331,6 +371,7 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid 
 
   <section id="vHome" hidden>
     <div id="deviceNote" hidden>この端末では設定を記憶できませんでした。このページを開いている間だけ使えます</div>
+    <button type="button" class="sales-entry liquid" id="salesOpen"><span>売上を見る</span><small>日付ごと</small></button>
     <p class="hint">フォルダをひらくと、商品を足したり直したりできます。<br>長押しすると、つまんで動かせます。</p>
     <div class="grid" id="folderGrid"></div>
   </section>
@@ -350,6 +391,20 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid 
     <div class="folder-foot">
       <button type="button" id="folderDelete" hidden>このフォルダを消す</button>
       <button type="button" class="btn sub" id="folderClose">とじる</button>
+    </div>
+  </div>
+</div>
+
+<!-- 日付ごとの売上（見るだけ） -->
+<div class="overlay" id="salesOverlay" hidden>
+  <div class="folder-panel liquid" id="salesPanel" role="dialog" aria-modal="true" aria-labelledby="salesViewTitle">
+    <h2 id="salesViewTitle" class="sales-title">売上</h2>
+    <p id="salesViewMsg" class="sales-msg" role="status" aria-live="polite"></p>
+    <div id="salesViewList" class="sales-view"></div>
+    <div id="salesViewTotal" class="sales-total" hidden></div>
+    <div class="folder-foot">
+      <button type="button" class="btn sub" id="salesViewBack" hidden>← 日付の一覧</button>
+      <button type="button" class="btn sub" id="salesViewClose">とじる</button>
     </div>
   </div>
 </div>
@@ -408,6 +463,7 @@ import {
   validateFolderName, addFolder, renameFolder, removeFolder, moveFolder, itemsInFolder, isDirty,
   base64ToUtf8, isValidTokenFormat, buildGetRequest, buildPutRequest, classifyStatus
 } from "./admin-logic.js?v=2";
+import { GAS_URL, parseDayList, dayTitle, daySummary } from "./sales-logic.js?v=3";
 
 const TOKEN_KEY = "cookieee.adminToken";
 const state = { original: null, cat: null, sha: null, saving: false, token: null, tokenPersisted: true };
@@ -436,7 +492,7 @@ function show(name) {
   views.forEach((v) => { $(v).hidden = v !== name; });
   $("setupLink").hidden = name === "vSetup";
   $("footer").hidden = name !== "vHome";
-  if (name !== "vHome") { closeFolder(); hideToast(); }
+  if (name !== "vHome") { closeFolder(); closeSalesView(); hideToast(); }
   if (name === "vHome") { render(); }
 }
 
@@ -579,6 +635,77 @@ $("folderDelete").addEventListener("click", () => {
   changed(removeFolder(state.cat, f.id), `「${f.name}」を消しました`);
 });
 
+// ---- 日付ごとの売上（見るだけ。数字を直したり消したりはできない） ----
+const salesView = { token: 0 };   // 読み込みの途中で画面を切り替えたら、古い結果は捨てる
+function salesMsg(text, kind) {
+  $("salesViewMsg").textContent = text || "";
+  $("salesViewMsg").className = "sales-msg" + (kind ? " " + kind : "");
+}
+async function gasGet(query) {
+  const res = await fetch(GAS_URL + query);
+  if (!res.ok) throw new Error("status " + res.status);
+  return res.json();
+}
+async function showDayList() {
+  const my = ++salesView.token;
+  $("salesViewTitle").textContent = "売上";
+  $("salesViewBack").hidden = true;
+  $("salesViewTotal").hidden = true;
+  $("salesViewList").textContent = "";
+  salesMsg("読み込んでいます…");
+  try {
+    const days = parseDayList(await gasGet("?list=1"));
+    if (my !== salesView.token) return;
+    salesMsg(days.length ? "見たい日を押してください" : "まだ売上の記録がありません");
+    for (const d of days) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "day-btn"; b.dataset.day = d; b.textContent = dayTitle(d);
+      $("salesViewList").appendChild(b);
+    }
+  } catch (e) {
+    if (my !== salesView.token) return;
+    salesMsg("読み込めませんでした。インターネットにつながっているか確かめて、もう一度ひらいてください", "err");
+  }
+}
+async function showDay(day) {
+  const my = ++salesView.token;
+  $("salesViewTitle").textContent = dayTitle(day);
+  $("salesViewBack").hidden = false;
+  $("salesViewTotal").hidden = true;
+  $("salesViewList").textContent = "";
+  salesMsg("読み込んでいます…");
+  try {
+    const sum = daySummary(await gasGet("?date=" + day));
+    if (my !== salesView.token) return;
+    salesMsg(sum.rows.length ? "" : "この日は売上がありません");
+    for (const u of sum.rows) {
+      const row = document.createElement("div"); row.className = "sale-row";
+      const n = document.createElement("span"); n.className = "n"; n.textContent = u.name;
+      const q = document.createElement("span"); q.className = "q"; q.textContent = u.qty + "個";
+      const a = document.createElement("span"); a.className = "a"; a.textContent = yen(u.amount);
+      row.append(n, q, a);
+      $("salesViewList").appendChild(row);
+    }
+    if (sum.rows.length) {
+      const t = $("salesViewTotal");
+      t.textContent = "";
+      const l = document.createElement("span"); l.textContent = `合計 ${sum.qty}個`;
+      const b = document.createElement("b"); b.textContent = yen(sum.amount);
+      t.append(l, b);
+      t.hidden = false;
+    }
+  } catch (e) {
+    if (my !== salesView.token) return;
+    salesMsg("読み込めませんでした。インターネットにつながっているか確かめて、もう一度おしてください", "err");
+  }
+}
+function closeSalesView() { salesView.token++; $("salesOverlay").hidden = true; }
+$("salesOpen").addEventListener("click", () => { if (state.saving) return; $("salesOverlay").hidden = false; showDayList(); });
+$("salesViewList").addEventListener("click", (e) => { const b = e.target.closest(".day-btn"); if (b) showDay(b.dataset.day); });
+$("salesViewBack").addEventListener("click", showDayList);
+$("salesViewClose").addEventListener("click", closeSalesView);
+$("salesOverlay").addEventListener("click", (e) => { if (e.target === $("salesOverlay")) closeSalesView(); });
+
 // ---- 商品を足す・直す ----
 function openItemSheet(index) {
   editingIndex = index;
@@ -665,7 +792,7 @@ function cancelPress() { clearTimeout(pressTimer); press = null; }
 document.addEventListener("pointerdown", (e) => {
   if (drag || state.saving || currentView !== "vHome") return;
   if (e.pointerType === "mouse" && e.button !== 0) return;
-  if (!$("itemSheet").hidden || !$("nameSheet").hidden) return;
+  if (!$("itemSheet").hidden || !$("nameSheet").hidden || !$("salesOverlay").hidden) return;
   const tile = e.target.closest(".prod:not(.add), .folder:not(.new)");
   if (!tile) return;
   cancelPress();

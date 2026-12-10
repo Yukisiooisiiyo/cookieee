@@ -140,3 +140,31 @@ export function salesRows(names, base, deltas, cart) {
   if (base) for (const u of base) if (u.qty > 0) push(u.name);
   return rows;
 }
+
+// ---- 日付ごとの売上を見る（管理画面） ----
+export const GAS_URL = "https://script.google.com/macros/s/AKfycbzh5KJPpKJdr-AblkWEz7BjDB2EAGeDaB0gLExhR3haYmgfy7mbPTdNJPOQYZ0EfCF7Aw/exec";
+
+// GASが返す「売上ファイルのある日付」を、正しい形のものだけ、新しい順にそろえる
+export function parseDayList(raw) {
+  if (!Array.isArray(raw)) throw new Error("日付の一覧が配列ではありません");
+  const ok = raw.map((d) => String(d)).filter((d) => /^\d{8}$/.test(d));
+  return [...new Set(ok)].sort().reverse();
+}
+
+// "20261210" → "12月10日（木）"。年が今年と違うときは年も付ける
+export function dayTitle(key, thisYear = new Date().getFullYear()) {
+  if (!/^\d{8}$/.test(key || "")) return "";
+  const y = +key.slice(0, 4), m = +key.slice(4, 6), d = +key.slice(6, 8);
+  const w = "日月火水木金土"[new Date(y, m - 1, d).getDay()];
+  return `${y === thisYear ? "" : y + "年"}${m}月${d}日（${w}）`;
+}
+
+// その日の売上を、売れた商品だけ・合計つきにする
+export function daySummary(raw) {
+  const rows = normalizeBase(raw).filter((u) => u.qty > 0);
+  return {
+    rows,
+    qty: rows.reduce((s, u) => s + u.qty, 0),
+    amount: rows.reduce((s, u) => s + u.amount, 0),
+  };
+}

@@ -99,7 +99,7 @@
 </div>
 
 <script type="module">
-import { PENDING_KEY, emptyPending, normalizeBase, cartToDelta, parsePending, serializePending, hasPending, addDelta, buildTarget, salesRows, dayKey, dayLabel, isStale, summarize } from "./sales-logic.js?v=2";
+import { PENDING_KEY, emptyPending, normalizeBase, cartToDelta, parsePending, serializePending, hasPending, addDelta, buildTarget, salesRows, dayKey, dayLabel, isStale, summarize, GAS_URL } from "./sales-logic.js?v=3";
 import { readCatalog, displayOrder, tabsFor, countsByGenre, isVisible, mountGenreTabs, watchPickedMore } from "./register-shared.js?v=5";
 let data;
 try {
@@ -117,7 +117,6 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => map[c]);
 }
 
-const GAS_URL = "https://script.google.com/macros/s/AKfycbzh5KJPpKJdr-AblkWEz7BjDB2EAGeDaB0gLExhR3haYmgfy7mbPTdNJPOQYZ0EfCF7Aw/exec";
 
 async function loadUriage() {
   const res = await fetch(GAS_URL);

@@ -111,3 +111,18 @@ test("summarize：控え用に商品ごとにまとめる", () => {
   assert.deepEqual(S.summarize([[{ name: "A", qty: 3, price: 100 }], [{ name: "A", qty: 2, price: 100 }, { name: "C", qty: 1, price: 30 }]]),
     [{ name: "A", qty: 5 }, { name: "C", qty: 1 }]);
 });
+
+test("日付ごとの売上：一覧は新しい順、形のおかしいものは捨てる", () => {
+  assert.deepEqual(S.parseDayList(["20261209", "20261211", "abc", "2026121", 20261210, "20261211"]), ["20261211", "20261210", "20261209"]);
+  assert.deepEqual(S.parseDayList([]), []);
+  assert.throws(() => S.parseDayList({}));
+});
+
+test("日付ごとの売上：見出しと合計", () => {
+  assert.equal(S.dayTitle("20261210", 2026), "12月10日（木）");
+  assert.equal(S.dayTitle("20270105", 2026), "2027年1月5日（火）");
+  assert.equal(S.dayTitle("x"), "");
+  assert.deepEqual(S.daySummary([{ name: "A", qty: 3, amount: 300 }, { name: "B", qty: 0, amount: 0 }, { name: "C", qty: 2, amount: 60 }]),
+    { rows: [{ name: "A", qty: 3, amount: 300 }, { name: "C", qty: 2, amount: 60 }], qty: 5, amount: 360 });
+  assert.deepEqual(S.daySummary([]), { rows: [], qty: 0, amount: 0 });
+});
