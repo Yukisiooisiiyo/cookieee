@@ -49,11 +49,13 @@ test("buildTarget：会計のあとでお休み・削除になった商品の分
 });
 
 test("addDelta：土台は最初に決まったものを使い続ける。空の会計は足さない", () => {
-  let p = S.addDelta(S.emptyPending(), [{ name: "A", qty: 3, price: 100 }], base);
+  let p = S.addDelta(S.emptyPending(), [{ name: "A", qty: 3, price: 100 }], base, "20261210");
   assert.equal(p.base, base);
+  assert.equal(p.date, "20261210");
   const other = [{ name: "A", qty: 99, amount: 9900 }];
-  p = S.addDelta(p, [{ name: "A", qty: 2, price: 100 }], other);
+  p = S.addDelta(p, [{ name: "A", qty: 2, price: 100 }], other, "20261211");
   assert.equal(p.base, base);
+  assert.equal(p.date, "20261210");   // 日付も最初に足した日のまま
   assert.equal(p.deltas.length, 2);
   assert.equal(S.addDelta(p, [], other), p);
   // 累計を読めなかったときは土台なしで退避し、あとで決める
@@ -67,9 +69,10 @@ test("parsePending：壊れた中身や空は「何もない」として扱う",
   assert.deepEqual(S.parsePending("こわれた"), S.emptyPending());
   assert.deepEqual(S.parsePending('{"base":[],"deltas":[]}'), S.emptyPending());
   assert.deepEqual(S.parsePending('{"base":null,"deltas":[[{"name":"A","qty":-1,"price":1}]]}'), S.emptyPending());
-  const p = { base, deltas: [[{ name: "A", qty: 3, price: 100 }]] };
+  const p = { base, deltas: [[{ name: "A", qty: 3, price: 100 }]], date: "20261210" };
   assert.deepEqual(S.parsePending(S.serializePending(p)), p);
-  assert.deepEqual(S.parsePending('{"base":null,"deltas":[[{"name":"A","qty":3,"price":100}]]}'), { base: null, deltas: p.deltas });
+  // 日付が無い古い形は date: null（＝今日のものとは扱わない）
+  assert.deepEqual(S.parsePending('{"base":null,"deltas":[[{"name":"A","qty":3,"price":100}]]}'), { base: null, deltas: p.deltas, date: null });
 });
 
 test("normalizeBase", () => {
@@ -90,4 +93,21 @@ test("salesRows：「15 +3 +2」の形。未保存の会計→今回のカゴの
   ]);
   // 累計を読めていないときは、足す分だけ分かる
   assert.deepEqual(S.salesRows(["A"], null, [d1], []), [{ name: "A", base: null, adds: [3], total: null }]);
+});
+
+test("日付：端末の時計で yyyymmdd。日付が変わった未保存分は今日のものとして扱わない", () => {
+  assert.equal(S.dayKey(new Date(2026, 11, 10, 23, 59)), "20261210");
+  assert.equal(S.dayKey(new Date(2027, 0, 5, 0, 0)), "20270105");
+  assert.equal(S.dayLabel("20261210"), "12/10");
+  assert.equal(S.dayLabel(null), "前");
+  const p = S.addDelta(S.emptyPending(), [{ name: "A", qty: 3, price: 100 }], base, "20261210");
+  assert.equal(S.isStale(p, "20261210"), false);
+  assert.equal(S.isStale(p, "20261211"), true);
+  assert.equal(S.isStale({ ...p, date: null }, "20261210"), true);   // 古い形
+  assert.equal(S.isStale(S.emptyPending(), "20261211"), false);       // 未保存が無ければ関係ない
+});
+
+test("summarize：控え用に商品ごとにまとめる", () => {
+  assert.deepEqual(S.summarize([[{ name: "A", qty: 3, price: 100 }], [{ name: "A", qty: 2, price: 100 }, { name: "C", qty: 1, price: 30 }]]),
+    [{ name: "A", qty: 5 }, { name: "C", qty: 1 }]);
 });

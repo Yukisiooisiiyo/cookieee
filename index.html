@@ -99,7 +99,7 @@
 </div>
 
 <script type="module">
-import { PENDING_KEY, emptyPending, normalizeBase, cartToDelta, parsePending, serializePending, hasPending, addDelta, buildTarget, salesRows } from "./sales-logic.js?v=1";
+import { PENDING_KEY, emptyPending, normalizeBase, cartToDelta, parsePending, serializePending, hasPending, addDelta, buildTarget, salesRows, dayKey, dayLabel, isStale, summarize } from "./sales-logic.js?v=2";
 import { readCatalog, displayOrder, tabsFor, countsByGenre, isVisible, mountGenreTabs, watchPickedMore } from "./register-shared.js?v=5";
 let data;
 try {
@@ -290,7 +290,32 @@ const sales = { pending: readPending(), base: null, cart: [], state: "idle", bus
 function showPendingNote() {
   const n = sales.pending.deltas.length;
   pendingNote.hidden = n === 0;
-  pendingNote.textContent = `まだ保存できていない売上 ${n}件`;
+  pendingNote.textContent = isStale(sales.pending, dayKey())
+    ? `${dayLabel(sales.pending.date)}の未保存 ${n}件（保存できません）`
+    : `まだ保存できていない売上 ${n}件`;
+}
+
+// 日付が変わった未保存分。売上は日付ごとのファイルに入るので、今日のファイルには混ぜない。
+// 黙って消すと抜けに気づけないため、中身を見せてから消してもらう
+function renderStale() {
+  salesList.textContent = "";
+  const h3 = document.createElement("h3");
+  h3.textContent = `${dayLabel(sales.pending.date)}の保存できなかった会計（${sales.pending.deltas.length}件ぶん）`;
+  salesList.appendChild(h3);
+  for (const r of summarize(sales.pending.deltas)) {
+    const row = document.createElement("div"); row.className = "sales-row adding";
+    const name = document.createElement("span"); name.className = "s-name"; name.textContent = r.name;
+    const num = document.createElement("span"); num.className = "s-num";
+    const a = document.createElement("span"); a.className = "s-base"; a.textContent = r.qty + "個";
+    num.appendChild(a);
+    row.append(name, num);
+    salesList.appendChild(row);
+  }
+  salesNote.hidden = true;
+  salesPay.hidden = true;
+  setSalesStatus("日付が変わったため、この分は保存できません。必要なら控えてから「消す」を押してください。", "err");
+  salesBack.hidden = false; salesBack.textContent = "戻る"; salesBack.disabled = false;
+  salesConfirm.disabled = false; salesConfirm.textContent = "消す";
 }
 
 function setSalesStatus(text, kind) {
@@ -350,8 +375,15 @@ async function openSales() {
   closeToast();
   sales.pending = readPending();
   sales.cart = cartToDelta(items, qtys);
-  sales.state = "idle";
   sales.busy = false;
+  if (isStale(sales.pending, dayKey())) {
+    sales.state = "stale";
+    salesEl.hidden = false;
+    document.documentElement.classList.add("sales-open");
+    renderStale();
+    return;
+  }
+  sales.state = "idle";
   sales.base = sales.pending.base;
   // お釣りは確定するとレジ側から消えるので、ここに写しておく
   const total = items.reduce((s, it, i) => s + it.price * qtys[i], 0);
@@ -385,6 +417,15 @@ function closeSales() {
 async function confirmSales() {
   if (sales.busy) return;
   if (sales.state === "saved") { closeSales(); return; }
+  if (sales.state === "stale") {           // 前の日の未保存分を消して、今日の画面を開き直す
+    sales.pending = emptyPending();
+    writePending(sales.pending);
+    showPendingNote();
+    openSales();
+    return;
+  }
+  // 開いたまま日付が変わっていたら、開き直して前の日の分を先に見せる
+  if (isStale(sales.pending, dayKey())) { openSales(); return; }
   sales.busy = true;
   // 1) 今回の会計を端末に退避して、レジを空にする（同じ会計を2回足さないため）
   if (sales.cart.length) {
@@ -400,7 +441,7 @@ async function confirmSales() {
   try {
     // 2) 土台がまだ無ければ、ここで読んで退避する。以後は保存が通るまで読み直さない
     if (sales.pending.base === null) {
-      sales.pending = { base: normalizeBase(await loadUriage()), deltas: sales.pending.deltas };
+      sales.pending = { ...sales.pending, base: normalizeBase(await loadUriage()) };
       writePending(sales.pending);
       sales.base = sales.pending.base;
     }

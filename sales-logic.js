@@ -11,7 +11,29 @@ const isCount = (n) => Number.isInteger(n) && n > 0;
 const isAmount = (n) => typeof n === "number" && Number.isFinite(n);
 
 export function emptyPending() {
-  return { base: null, deltas: [] };
+  return { base: null, deltas: [], date: null };
+}
+
+// 端末の時計での「今日」。GASは日付ごとのファイル（uriagekosuu20261210.json）に保存するので、
+// 退避した会計がどの日のものかを覚えておく。日付が変わった分は、次の日のファイルに混ぜない
+export function dayKey(d = new Date()) {
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
+}
+export function dayLabel(key) {
+  return /^\d{8}$/.test(key || "") ? `${+key.slice(4, 6)}/${+key.slice(6, 8)}` : "前";
+}
+
+// 退避してある会計が、今日のものではない（日付が無い古い形もふくむ）
+export function isStale(p, today) {
+  return p.deltas.length > 0 && p.date !== today;
+}
+
+// 保存できなかった会計の中身を、商品ごとにまとめる（控え用）
+export function summarize(deltas) {
+  const m = new Map();
+  for (const delta of deltas) for (const d of delta) m.set(d.name, (m.get(d.name) || 0) + d.qty);
+  return [...m].map(([name, qty]) => ({ name, qty }));
 }
 
 // GASから読んだ累計を、使う項目だけにそろえる。形がおかしければ例外
@@ -43,14 +65,18 @@ export function parsePending(text) {
     if (!p || !Array.isArray(p.deltas)) return emptyPending();
     const deltas = p.deltas.map(cleanDelta).filter(Boolean);
     if (!deltas.length) return emptyPending();
-    return { base: p.base === null || p.base === undefined ? null : normalizeBase(p.base), deltas };
+    return {
+      base: p.base === null || p.base === undefined ? null : normalizeBase(p.base),
+      deltas,
+      date: typeof p.date === "string" && /^\d{8}$/.test(p.date) ? p.date : null,
+    };
   } catch (e) {
     return emptyPending();
   }
 }
 
 export function serializePending(p) {
-  return JSON.stringify({ base: p.base, deltas: p.deltas });
+  return JSON.stringify({ base: p.base, deltas: p.deltas, date: p.date });
 }
 
 export function hasPending(p) {
@@ -58,10 +84,10 @@ export function hasPending(p) {
 }
 
 // 会計を1件足す。土台がまだ決まっていなければ、いま分かっている累計を土台にする
-export function addDelta(p, delta, knownBase) {
+export function addDelta(p, delta, knownBase, today = dayKey()) {
   const clean = cleanDelta(delta);
   if (!clean) return p;
-  return { base: p.base ?? knownBase ?? null, deltas: [...p.deltas, clean] };
+  return { base: p.base ?? knownBase ?? null, deltas: [...p.deltas, clean], date: p.date ?? today };
 }
 
 function sumByName(deltas) {
